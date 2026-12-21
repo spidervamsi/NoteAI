@@ -14,8 +14,8 @@ body{color:var(--ink);font:16px/1.5 Figtree,-apple-system,system-ui,sans-serif;o
 main{max-width:560px;margin:0 auto;padding-block:max(16px,env(safe-area-inset-top,0px)) 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 h1{font-size:26px;line-height:1.1;font-weight:800;margin:0 0 4px}
 .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
-.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
-.levels button{font-size:14px;line-height:1.2;padding:6px 4px}
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:12px}
+.levels button{font-size:13px;line-height:1.2;padding:6px 2px}
 .levels button small{display:block;font-size:12px;color:var(--mute)}
 .levels button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .levels button[aria-pressed=true] small{color:#d6d6d6}
@@ -24,7 +24,7 @@ h1{font-size:26px;line-height:1.1;font-weight:800;margin:0 0 4px}
 svg{display:block;width:100%;height:auto}
 svg .l{stroke:#111;stroke-width:1.2}
 svg .n{fill:none;stroke:#111;stroke-width:2.4}
-svg .n.done{stroke:#b5b5b5}svg .l.done{stroke:#c8c8c8}svg .n.now{stroke:#0a5cff;stroke-width:2.8}
+svg .n.done{stroke:#b5b5b5}svg .l.done{stroke:#c8c8c8}svg .n.now{stroke:#0a5cff;stroke-width:2.8}svg .n.got{stroke:#0f9d58;stroke-width:2.8}svg .l.got{stroke:#0f9d58}
 #flowG{transition:transform .3s ease}
 @media(prefers-reduced-motion:reduce){#flowG{transition:none}}
 svg text{fill:#111;font-family:NotoMusic,serif}
@@ -148,22 +148,24 @@ const step=id=>(+id[1])*7+IDX[id[0]];
 const mk=id=>({id,midi:(+id[1]+1)*12+SEMI[id[0]],name:REF[id]||id,staff:id==='C4'?'tb':step(id)>step('C4')?'t':'b'});
 const near=new Set();for(const r in REF){const i=ALL.indexOf(r);[i-1,i,i+1].forEach(j=>ALL[j]&&near.add(ALL[j]))}
 const LEVELS=[
- {n:1,title:'Level 1',sub:'9 notes, one at a time',ids:Object.keys(REF),names:1},
- {n:2,title:'Level 2',sub:'9 notes, read along',ids:Object.keys(REF),names:1,flow:1},
- {n:3,title:'Level 3',sub:'+ neighbours',ids:ALL.filter(x=>near.has(x))},
- {n:4,title:'Level 4',sub:'all notes C to C',ids:ALL}];
+ {n:1,title:'Level 1',sub:'One note',ids:Object.keys(REF),names:1},
+ {n:2,title:'Level 2',sub:'Read along',ids:Object.keys(REF),names:1,flow:1},
+ {n:3,title:'Level 3',sub:'Both hands',ids:Object.keys(REF),names:1,flow:1,hands:1},
+ {n:4,title:'Level 4',sub:'+ neighbours',ids:ALL.filter(x=>near.has(x))},
+ {n:5,title:'Level 5',sub:'All notes',ids:ALL}];
 const PC=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const nm=m=>PC[((m%12)+12)%12]+(Math.floor(m/12)-1);
 const $=s=>document.getElementById(s);
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
-let level=Math.min(4,load('rn_level2')||1),seq=[],idx=-1,notes=[],on=new Set();
+let got=new Set();
+let level=Math.min(5,load('rn_level3')||1),seq=[],idx=-1,notes=[],on=new Set();
 let bestAll=load('rn_best2')||{},cur=null,curStaff='t',shownAt=0,busy=false,firstTry=true,S;
 function resetSession(){S={streak:0,best:0,right:0,asked:0,times:[],miss:{}};updStats()}
 
 function setLevel(n){
- level=n;save('rn_level2',n);
+ level=n;save('rn_level3',n);
  notes=LEVELS[n-1].ids.map(mk);
  const saved=load('rn_on'+n);on=new Set(saved&&saved.length?saved:notes.map(x=>x.id));
  $('levels').innerHTML=LEVELS.map(L=>`<button data-n="${L.n}" aria-pressed="${L.n===n}">${L.title}<small>${L.sub}</small></button>`).join('');
@@ -211,19 +213,24 @@ function drawFlow(reveal){
  }
  const g=$('flowG');let h='';
  for(let i=Math.max(0,idx-3);i<Math.min(seq.length,idx+9);i++){
-  h+=noteSVG(seq[i].n.id,seq[i].s,X0+i*SP,i<idx?'done':i===idx?'now':'').h;
+  const c=seq[i],cls=i<idx?'done':i===idx?'now':'',x=X0+i*SP;
+  if(c.bar&&i>0)h+=`<line class="l ${i<=idx?'done':''}" x1="${x-SP/2}" x2="${x-SP/2}" y1="60" y2="200"/>`;
+  h+=noteSVG(c.n.id,c.s,x,i===idx&&got.has(c.n.id)?'got':cls).h;
+  if(c.lh)h+=noteSVG(c.lh.n.id,'b',x,i===idx&&got.has(c.lh.n.id)?'got':cls).h;
  }
  g.innerHTML=h;
  if(svg.dataset.fresh){g.style.transition='none';g.style.transform=`translateX(${-idx*SP}px)`;g.getBoundingClientRect();g.style.transition='';delete svg.dataset.fresh}
  else g.style.transform=`translateX(${-idx*SP}px)`;
  const L=$('flowLabel');L.innerHTML='';
- if(reveal&&cur){const y=noteSVG(cur.id,curStaff,X0,'').y;
-  L.innerHTML=`<text x="${X0-10}" y="${y-11}" font-size="14" style="font-family:Figtree,sans-serif;font-weight:700;fill:#0a5cff;paint-order:stroke;stroke:#fff;stroke-width:3px">${cur.name}</text>`}
+ if(reveal&&cur){L.innerHTML=needList().map(o=>{const y=noteSVG(o.n.id,o.s,X0,'').y;
+  return `<text x="${X0-10}" y="${y-11}" font-size="14" style="font-family:Figtree,sans-serif;font-weight:700;fill:#0a5cff;paint-order:stroke;stroke:#fff;stroke-width:3px">${o.n.name}</text>`}).join('')}
 }
 function next(){
  if(LEVELS[level-1].flow){
-  idx++;while(seq.length<idx+12)seq.push(pick(seq.length?seq[seq.length-1].n:null));
-  cur=seq[idx].n;curStaff=seq[idx].s;
+  idx++;
+  if(LEVELS[level-1].hands)while(seq.length<idx+12)seq.push(handsCol(seq.length,seq[seq.length-1]));
+  else while(seq.length<idx+12)seq.push(pick(seq.length?seq[seq.length-1].n:null));
+  cur=seq[idx].n;curStaff=seq[idx].s;got=new Set();
   shownAt=performance.now();busy=false;firstTry=true;draw();$('staffBox').className='staff';return;
  }
  const pool=notes.filter(n=>on.has(n.id));let n;
@@ -232,12 +239,44 @@ function next(){
  shownAt=performance.now();busy=false;firstTry=true;draw();$('staffBox').className='staff';
 }
 
+// Level 3: left hand holds a bass note for a whole bar (and often repeats it); right hand moves every beat
+function handsCol(i,prev){
+ const act=notes.filter(n=>on.has(n.id));
+ let R=act.filter(n=>n.midi>=60),Lp=act.filter(n=>n.midi<60);
+ if(!R.length)R=notes.filter(n=>n.midi>=60);if(!Lp.length)Lp=notes.filter(n=>n.midi<60);
+ let r;do{r=R[Math.floor(Math.random()*R.length)]}while(R.length>1&&prev&&prev.n.id===r.id);
+ const bar=i%4===0;let held=prev?prev.held:null,lh=null;
+ if(bar){let l=held&&Math.random()<0.6?held:null;
+  if(!l){do{l=Lp[Math.floor(Math.random()*Lp.length)]}while(Lp.length>1&&held&&l.id===held.id)}
+  lh={n:l};held=l}
+ return {n:r,s:'t',lh,bar,held};
+}
+function needList(){
+ if(!LEVELS[level-1].hands)return cur?[{n:cur,s:curStaff}]:[];
+ const c=seq[idx];return [{n:c.n,s:'t'}].concat(c.lh?[{n:c.lh.n,s:'b'}]:[]).filter(o=>!got.has(o.n.id));
+}
+function matches(n,x){return x.id?n.id===x.id:x.letter?n.id[0]===x.letter:(x.midi===n.midi||($('lenient').checked&&((x.midi%12)+12)%12===n.midi%12))}
+function input(x){
+ if(busy||!cur)return;
+ if(!LEVELS[level-1].hands)return answer(matches(cur,x),x.label);
+ const need=needList(),hit=need.find(o=>matches(o.n,x));
+ if(hit){
+  got.add(hit.n.id);
+  if(needList().length){armed=true;draw();$('msg').innerHTML=`Good, ${hit.s==='b'?'left':'right'} hand<small>now the ${hit.s==='b'?'right':'left'} hand note</small>`;return}
+  return answer(true,x.label);
+ }
+ if(x.midi!==undefined){ // ignore notes still ringing: this bar's or last bar's left-hand note, or one already played
+  const c=seq[idx],prevHeld=idx>0?seq[idx-1].held:null;
+  if([c.held,prevHeld].some(n=>n&&matches(n,x))||[...got].some(id=>matches(mk(id),x)))return;
+ }
+ answer(false,x.label);
+}
 function updStats(){
  $('streak').textContent=S.streak;$('score').textContent=S.right+'/'+S.asked;
  $('best').textContent=Math.max(S.best,bestAll[level]||0);
  $('avg').textContent=S.times.length?(S.times.reduce((a,b)=>a+b,0)/S.times.length).toFixed(1)+'s':'–';
 }
-function miss(){S.miss[cur.id]=(S.miss[cur.id]||0)+1}
+function miss(){needList().forEach(o=>S.miss[o.n.id]=(S.miss[o.n.id]||0)+1)}
 const full=n=>n.name+(n.name===n.id?'':' ('+n.id+')');
 
 function answer(ok,label){
@@ -261,15 +300,15 @@ function answer(ok,label){
 function check(midi){return midi===cur.midi||($('lenient').checked&&midi%12===cur.midi%12)}
 
 $('answers').onclick=e=>{const b=e.target.closest('button');if(!b||!cur)return;
- if(b.dataset.id){const n=notes.find(x=>x.id===b.dataset.id);answer(n.id===cur.id,n.name)}
- else answer(b.dataset.l===cur.id[0],b.dataset.l)};
+ if(b.dataset.id){const n=notes.find(x=>x.id===b.dataset.id);input({id:n.id,label:n.name})}
+ else input({letter:b.dataset.l,label:b.dataset.l})};
 
 $('showBtn').onclick=()=>{
  if(!cur||busy)return;busy=true;
  if(firstTry){S.asked++;miss()}
  S.streak=0;updStats();
  $('staffBox').className='staff show';draw(true);
- $('msg').innerHTML=`It's ${full(cur)}<small>Play it once to remember it, then we move on</small>`;
+ $('msg').innerHTML=`It's ${needList().map(o=>full(o.n)).join(' + ')}<small>Play it once to remember it, then we move on</small>`;
  setTimeout(next,2500);
 };
 
@@ -292,7 +331,7 @@ $('endBtn').onclick=()=>{
 };
 $('againBtn').onclick=()=>{$('result').hidden=true;resetSession();next()};
 
-let ctx=null,an=null,buf=null,stream=null,raf=0,lastMidi=-1,same=0,quietSince=0,armed=true,floor=0.002;
+let ctx=null,an=null,buf=null,stream=null,raf=0,lastMidi=-1,same=0,quietSince=0,armed=true,floor=0.002,hist=[];
 const SENS=[{min:0.004,mult:3,clar:0.6,frames:5},{min:0.0012,mult:2.2,clar:0.5,frames:5},{min:0.0004,mult:1.6,clar:0.45,frames:6}];
 {const v=load('rn_sens');if(v!==null)$('sens').value=v}
 $('sens').onchange=()=>save('rn_sens',$('sens').value);
@@ -318,12 +357,15 @@ function loop(){
  if(f<0){if(rms<floor)floor=0.8*floor+0.2*rms;else if(rms<floor*4)floor=0.98*floor+0.02*rms}
  $('lvl').style.width=Math.min(100,rms/gate*30)+'%';
  const now=performance.now();
+ // a sudden jump in loudness = a new key press, even while another note is still ringing
+ if(rms>gate&&hist.length>=3&&rms>1.6*hist[hist.length-3]){armed=true;same=0}
+ hist.push(rms);if(hist.length>6)hist.shift();
  if(f<0){same=0;lastMidi=-1;if(!quietSince)quietSince=now;if(now-quietSince>120)armed=true}
  else{
   quietSince=0;const m=Math.round(69+12*Math.log2(f/440));
   if(m===lastMidi)same++;else{lastMidi=m;same=1}
   $('heard').textContent='Hearing '+nm(m);
-  if(same===P.frames&&armed&&!busy&&cur){armed=false;answer(check(m),nm(m))}
+  if(same===P.frames&&armed&&!busy&&cur){armed=false;input({midi:m,label:nm(m)})}
  }
  raf=requestAnimationFrame(loop);
 }
