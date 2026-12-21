@@ -96,10 +96,11 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <h2>Notes in this level</h2>
 <div class="chips" id="chips"></div>
 <div class="row">
+<label for="sens">Mic sensitivity <select id="sens" style="font:inherit;font-size:16px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#111;padding:0 8px"><option value="0">Normal</option><option value="1" selected>High (quiet keyboard)</option><option value="2">Max (very quiet)</option></select></label>
 <label><input type="checkbox" id="lenient"> Accept any octave (if the mic mishears low notes)</label>
 <label><input type="checkbox" id="showName" checked> Show the note name after each answer</label>
 </div>
-<p class="note">Works best in a quiet room with the phone near the keyboard speaker. On iPhone, allow the microphone when asked; if you said no before, reload the page and tap Listen again.</p>
+<p class="note">Works best in a quiet room with the phone near the keyboard speaker. If quiet notes aren’t heard, set Mic sensitivity to Max; if it hears notes you didn’t play, set it to Normal. On iPhone, allow the microphone when asked; if you said no before, reload the page and tap Listen again.</p>
 </main>
 
 <div id="result" hidden><div class="box" role="dialog" aria-labelledby="rTitle">
@@ -222,16 +223,19 @@ $('endBtn').onclick=()=>{
 };
 $('againBtn').onclick=()=>{$('result').hidden=true;resetSession();next()};
 
-let ctx=null,an=null,buf=null,stream=null,raf=0,lastMidi=-1,same=0,quietSince=0,armed=true;
-function detect(raw,sr0){
+let ctx=null,an=null,buf=null,stream=null,raf=0,lastMidi=-1,same=0,quietSince=0,armed=true,floor=0.002;
+const SENS=[{min:0.004,mult:3,clar:0.6,frames:5},{min:0.0012,mult:2.2,clar:0.5,frames:5},{min:0.0004,mult:1.6,clar:0.45,frames:6}];
+{const v=load('rn_sens');if(v!==null)$('sens').value=v}
+$('sens').onchange=()=>save('rn_sens',$('sens').value);
+function detect(raw,sr0,gate,clar){
  const b=new Float32Array(raw.length>>1);for(let i=0;i<b.length;i++)b[i]=(raw[2*i]+raw[2*i+1])/2;const sr=sr0/2;
  let n=b.length,rms=0;for(let i=0;i<n;i++)rms+=b[i]*b[i];rms=Math.sqrt(rms/n);
- if(rms<0.008)return{f:-1,rms};
+ if(rms<gate)return{f:-1,rms};
  const maxLag=Math.floor(sr/55),minLag=Math.floor(sr/1200),W=n-maxLag;
  const c=new Float32Array(maxLag+1);
  for(let lag=minLag;lag<=maxLag;lag++){let s=0,e1=0,e2=0;for(let i=0;i<W;i++){const a=b[i],d=b[i+lag];s+=a*d;e1+=a*a;e2+=d*d}c[lag]=s/Math.sqrt(e1*e2+1e-12)}
  let peak=0;for(let l=minLag;l<=maxLag;l++)if(c[l]>peak)peak=c[l];
- if(peak<0.6)return{f:-1,rms};
+ if(peak<clar)return{f:-1,rms};
  let lag=-1;for(let l=minLag+1;l<maxLag;l++){if(c[l]>=0.9*peak&&c[l]>=c[l-1]&&c[l]>=c[l+1]){lag=l;break}}
  if(lag<0)return{f:-1,rms};
  const a=c[lag-1],bb=c[lag],cc=c[lag+1],sh=(a-cc)/(2*(a-2*bb+cc)||1);
@@ -239,15 +243,18 @@ function detect(raw,sr0){
 }
 function loop(){
  an.getFloatTimeDomainData(buf);
- const {f,rms}=detect(buf,ctx.sampleRate);
- $('lvl').style.width=Math.min(100,rms*600)+'%';
+ const P=SENS[+$('sens').value]||SENS[1],gate=Math.max(P.min,floor*P.mult);
+ const {f,rms}=detect(buf,ctx.sampleRate,gate,P.clar);
+ // learn the room's background noise level while nothing is being played
+ if(f<0){if(rms<floor)floor=0.8*floor+0.2*rms;else if(rms<floor*4)floor=0.98*floor+0.02*rms}
+ $('lvl').style.width=Math.min(100,rms/gate*30)+'%';
  const now=performance.now();
  if(f<0){same=0;lastMidi=-1;if(!quietSince)quietSince=now;if(now-quietSince>120)armed=true}
  else{
   quietSince=0;const m=Math.round(69+12*Math.log2(f/440));
   if(m===lastMidi)same++;else{lastMidi=m;same=1}
   $('heard').textContent='Hearing '+nm(m);
-  if(same===5&&armed&&!busy&&cur){armed=false;answer(check(m),nm(m))}
+  if(same===P.frames&&armed&&!busy&&cur){armed=false;answer(check(m),nm(m))}
  }
  raf=requestAnimationFrame(loop);
 }
@@ -264,7 +271,11 @@ $('micBtn').onclick=async()=>{
   if(!ctx||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no mic');
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   if(ctx.state==='suspended')await ctx.resume();
-  const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=4096;src.connect(an);
+  const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=4096;
+  // filter out rumble/hum below the lowest note and hiss above the highest
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=50;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;
+  src.connect(hp);hp.connect(lp);lp.connect(an);floor=0.002;
   buf=new Float32Array(an.fftSize);
   $('micBtn').textContent='Stop listening';$('micBtn').classList.add('on');
   $('msg').innerHTML='Listening… play the note<small>&nbsp;</small>';
