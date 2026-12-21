@@ -83,14 +83,14 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 </div>
 
 <section id="mapView" hidden>
-<div class="staff"><svg id="map" viewBox="0 -18 372 300" role="img" aria-label="Grand staff showing all nine reference notes with their names"></svg></div>
+<div class="staff"><svg id="map" viewBox="0 20 394 222" role="img" aria-label="Grand staff showing all nine reference notes with their names"></svg></div>
 <ul class="keys">
-<li><b>Treble G</b> The treble (G) clef curls around this line: 2nd line up.</li>
-<li><b>Bass F</b> The bass (F) clef’s two dots sit either side of this line: 2nd line down.</li>
-<li><b>Top F &amp; Bass G</b> The very top and very bottom lines of the grand staff.</li>
+<li><b>G of G clef (G4)</b> The G clef curls around this line: 2nd line up.</li>
+<li><b>F of F clef (F3)</b> The F clef’s two dots sit either side of this line: 2nd line down.</li>
+<li><b>F of G clef (F5) &amp; G of F clef (G2)</b> The very top line of the G clef staff and the very bottom line of the F clef staff.</li>
 <li><b>Middle C</b> One ledger line, right between the two staves. Can be written on either.</li>
-<li><b>Treble C &amp; Bass C</b> The C’s one octave either side of Middle C: 3rd space of treble, 2nd space of bass.</li>
-<li><b>High C &amp; Low C</b> Two ledger lines above the treble staff, two below the bass staff.</li>
+<li><b>Treble C (C5) &amp; Bass C (C3)</b> The C’s one octave either side of Middle C: 3rd space of the G clef staff, 2nd space of the F clef staff.</li>
+<li><b>High C (C6) &amp; Low C (C2)</b> Two ledger lines above the G clef staff, two below the F clef staff.</li>
 </ul>
 <button id="goPractice" class="wide">Start Level 1 practice</button>
 </section>
@@ -139,7 +139,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <script>
 {
 const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11},IDX={C:0,D:1,E:2,F:3,G:4,A:5,B:6};
-const REF={C2:'Low C',G2:'Bass G',C3:'Bass C',F3:'Bass F',C4:'Middle C',G4:'Treble G',C5:'Treble C',F5:'Top F',C6:'High C'};
+const REF={C2:'Low C',G2:'G of F clef',C3:'Bass C',F3:'F of F clef',C4:'Middle C',G4:'G of G clef',C5:'Treble C',F5:'F of G clef',C6:'High C'};
 const ALL=[];for(let o=2;o<=6;o++)for(const l of 'CDEFGAB'){if(o===6&&l!=='C')break;ALL.push(l+o)}
 const step=id=>(+id[1])*7+IDX[id[0]];
 const mk=id=>({id,midi:(+id[1]+1)*12+SEMI[id[0]],name:REF[id]||id,staff:id==='C4'?'tb':step(id)>step('C4')?'t':'b'});
@@ -314,21 +314,18 @@ $('micBtn').onclick=async()=>{
 };
 
 function drawMap(){
- const xs=[68,104,140,176,212,248,284,320,354];
+ const xs=[66,100,134,168,202,236,270,304,338];
  const ids=['C2','G2','C3','F3','C4','G4','C5','F5','C6'];
  let h='';
- for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="368" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="368" y1="${160+i*10}" y2="${160+i*10}"/>`}
- h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="368" x2="368" y1="60" y2="200"/>`;
+ for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="390" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="390" y1="${160+i*10}" y2="${160+i*10}"/>`}
+ h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="390" x2="390" y1="60" y2="200"/>`;
  h+=`<text x="14" y="113" font-size="58">\u{1D11E}</text><text x="16" y="190" font-size="35">\u{1D122}</text>`;
  ids.forEach((id,i)=>{
   const x=xs[i],st=step(id),tr=step(id)>=step('C4'),y=tr?100-(st-30)*5:200-(st-18)*5,top=tr?60:160,bot=top+40;
   for(let ly=top-10;ly>=y;ly-=10)h+=`<line class="l" x1="${x-12}" x2="${x+12}" y1="${ly}" y2="${ly}"/>`;
   for(let ly=bot+10;ly<=y;ly+=10)h+=`<line class="l" x1="${x-12}" x2="${x+12}" y1="${ly}" y2="${ly}"/>`;
   h+=`<ellipse class="n" cx="${x}" cy="${y}" rx="7.2" ry="4.8" transform="rotate(-20 ${x} ${y})"/>`;
-  const [w1,w2]=REF[id].split(' ');
-  const far=(tr?i-5:i)%2===1&&id!=='C4';
-  const ly=id==='C4'?127:tr?(far?-6:21):(far?262:238);
-  h+=`<text x="${x}" y="${ly}" text-anchor="middle" style="font-family:Figtree,sans-serif;font-weight:700;fill:#0a5cff" font-size="11.5">${w1} ${w2}<tspan x="${x}" dy="12" style="font-weight:400;fill:#555">${id}</tspan></text>`;
+  h+=`<text x="${x+11}" y="${y+4}" style="font-family:Figtree,sans-serif;font-weight:700;fill:#0a5cff;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round" font-size="11">${REF[id]}</text>`;
  });
  $('map').innerHTML=h;
 }
