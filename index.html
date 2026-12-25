@@ -64,7 +64,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 .seg button{font-size:14px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .mapScroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.mapScroll svg{width:880px;max-width:none;height:auto}
+.mapScroll svg{width:1060px;max-width:none;height:auto}
 .scrollHint{font-size:13px;color:var(--mute);margin:6px 0 0;text-align:right}
 .tip{font-size:15px;color:#333;margin:12px 0 14px}
 .keys li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;color:#333}
@@ -108,7 +108,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 </div>
 <div id="mapAllBox" hidden>
 <div class="staff mapScroll"><svg id="mapAll" role="img" aria-label="Grand staff showing every white note from Low C to High C, with the reference notes named"></svg></div>
-<p class="scrollHint">Scroll sideways to see all 29 white notes →</p>
+<p class="scrollHint">Scroll sideways to see all 36 white notes →</p>
 <p class="tip">The blue notes are your reference notes. Every other white note is a step or two away: find the nearest blue note, then count up or down. A line to the next space (or a space to the next line) is one letter.</p>
 </div>
 <button id="goPractice" class="wide">Start practising</button>
@@ -117,7 +117,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <section id="practice">
 <div id="levels"></div>
 
-<div class="staff" id="staffBox"><svg id="staff" viewBox="0 22 300 214" role="img" aria-label="Grand staff with one note"></svg></div>
+<div class="staff" id="staffBox"><svg id="staff" viewBox="0 -2 300 238" role="img" aria-label="Grand staff with one note"></svg></div>
 
 <div id="msg">Tap “Listen” and play the note<small>or tap its name below</small></div>
 <div class="acts">
@@ -159,7 +159,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 {
 const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11},IDX={C:0,D:1,E:2,F:3,G:4,A:5,B:6};
 const REF={C2:'Low C',G2:'G of F clef',C3:'Bass C',F3:'F of F clef',C4:'Middle C',G4:'G of G clef',C5:'Treble C',F5:'F of G clef',C6:'High C'};
-const ALL=[];for(let o=2;o<=6;o++)for(const l of 'CDEFGAB'){if(o===6&&l!=='C')break;ALL.push(l+o)}
+const ALL=[];for(let o=2;o<=7;o++)for(const l of 'CDEFGAB'){if(o===7&&l!=='C')break;ALL.push(l+o)}
 const step=id=>(+id[1])*7+IDX[id[0]];
 const mk=id=>({id,midi:(+id[1]+1)*12+SEMI[id[0]],name:REF[id]||id,staff:id==='C4'?'tb':step(id)>step('C4')?'t':'b'});
 const near=new Set();for(const r in REF){const i=ALL.indexOf(r);[i-1,i,i+1].forEach(j=>ALL[j]&&near.add(ALL[j]))}
@@ -224,7 +224,7 @@ function noteSVG(id,staffSide,x,cls){
 function drawFlow(reveal){
  const svg=$('staff');
  if(svg.dataset.mode!=='flow'){
-  let h=`<rect x="${X0-16}" y="24" width="32" height="210" rx="8" fill="#eaf1ff"/><g id="flowG"></g><rect x="0" y="22" width="58" height="214" fill="#fff"/>`;
+  let h=`<rect x="${X0-16}" y="0" width="32" height="234" rx="8" fill="#eaf1ff"/><g id="flowG"></g><rect x="0" y="-2" width="58" height="238" fill="#fff"/>`;
   for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="292" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="292" y1="${160+i*10}" y2="${160+i*10}"/>`}
   h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="292" x2="292" y1="60" y2="200"/>`;
   h+=`<text x="14" y="113" font-size="58">\u{1D11E}</text><text x="16" y="190" font-size="35">\u{1D122}</text><g id="flowLabel"></g>`;
@@ -392,7 +392,7 @@ function detect(raw,sr0,gate,clar){
  const b=new Float32Array(raw.length>>1);for(let i=0;i<b.length;i++)b[i]=(raw[2*i]+raw[2*i+1])/2;const sr=sr0/2;
  let n=b.length,rms=0;for(let i=0;i<n;i++)rms+=b[i]*b[i];rms=Math.sqrt(rms/n);
  if(rms<gate)return{f:-1,rms};
- const maxLag=Math.floor(sr/55),minLag=Math.floor(sr/1200),W=n-maxLag;
+ const maxLag=Math.floor(sr/55),minLag=Math.floor(sr/2400),W=n-maxLag;
  const c=new Float32Array(maxLag+1);
  for(let lag=minLag;lag<=maxLag;lag++){let s=0,e1=0,e2=0;for(let i=0;i<W;i++){const a=b[i],d=b[i+lag];s+=a*d;e1+=a*a;e2+=d*d}c[lag]=s/Math.sqrt(e1*e2+1e-12)}
  let peak=0;for(let l=minLag;l<=maxLag;l++)if(c[l]>peak)peak=c[l];
@@ -400,7 +400,12 @@ function detect(raw,sr0,gate,clar){
  let lag=-1;for(let l=minLag+1;l<maxLag;l++){if(c[l]>=0.9*peak&&c[l]>=c[l-1]&&c[l]>=c[l+1]){lag=l;break}}
  if(lag<0)return{f:-1,rms};
  const a=c[lag-1],bb=c[lag],cc=c[lag+1],sh=(a-cc)/(2*(a-2*bb+cc)||1);
- return{f:sr/(lag+(isFinite(sh)?sh:0)),rms};
+ let f=sr/(lag+(isFinite(sh)?sh:0));
+ // high notes (up to C7): re-check at the full sample rate, where their short period is measured precisely
+ if(f>450){const L0=Math.floor(sr0/2400),L1=Math.ceil(sr0/(f*0.7)),Wf=raw.length-L1,cf=new Float32Array(L1+2);let pk=0;
+  for(let l=L0;l<=L1+1;l++){let s2=0,e1=0,e2=0;for(let i=0;i<Wf;i++){const x=raw[i],y=raw[i+l];s2+=x*y;e1+=x*x;e2+=y*y}cf[l]=s2/Math.sqrt(e1*e2+1e-12);if(l<=L1&&cf[l]>pk)pk=cf[l]}
+  for(let l=L0+1;l<=L1;l++)if(cf[l]>=0.9*pk&&cf[l]>=cf[l-1]&&cf[l]>=cf[l+1]){const p0=cf[l-1],p1=cf[l],p2=cf[l+1],d=(p0-p2)/(2*(p0-2*p1+p2)||1);f=sr0/(l+(isFinite(d)?d:0));break}}
+ return{f,rms};
 }
 function loop(){
  an.getFloatTimeDomainData(buf);
@@ -441,7 +446,7 @@ $('micBtn').onclick=async()=>{
   const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=4096;
   // filter out rumble/hum below the lowest note and hiss above the highest
   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=50;
-  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5000;
   src.connect(hp);hp.connect(lp);lp.connect(an);floor=0.002;
   an2=ctx.createAnalyser();an2.fftSize=16384;an2.smoothingTimeConstant=0;lp.connect(an2);
   spec=new Float32Array(an2.frequencyBinCount);preSpec=new Float32Array(an2.frequencyBinCount);binHz=ctx.sampleRate/an2.fftSize;
@@ -472,7 +477,7 @@ function drawMap(){
  $('map').innerHTML=h;
  // every white note, reference notes in blue and named
  const SPc=24,X1=66,W=X1+(ALL.length-1)*SPc+30;let g='';
- $('mapAll').setAttribute('viewBox',`0 14 ${W} 240`);
+ $('mapAll').setAttribute('viewBox',`0 -2 ${W} 256`);
  for(let i=0;i<5;i++){g+=`<line class="l" x1="8" x2="${W-4}" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="${W-4}" y1="${160+i*10}" y2="${160+i*10}"/>`}
  g+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="${W-4}" x2="${W-4}" y1="60" y2="200"/>`;
  g+=`<text x="14" y="113" font-size="58">\u{1D11E}</text><text x="16" y="190" font-size="35">\u{1D122}</text>`;
