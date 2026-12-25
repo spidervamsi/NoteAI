@@ -25,7 +25,9 @@ h1{font-size:26px;line-height:1.1;font-weight:800;margin:0 0 4px}
 svg{display:block;width:100%;height:auto}
 svg .l{stroke:#111;stroke-width:1.2}
 svg .n{fill:none;stroke:#111;stroke-width:2.4}
-svg .n.done{stroke:#b5b5b5}svg .l.done{stroke:#c8c8c8}svg .n.now{stroke:#0a5cff;stroke-width:2.8}svg .n.got{stroke:#0f9d58;stroke-width:2.8}svg .l.got{stroke:#0f9d58}svg .hold{stroke:#0a5cff;stroke-width:3;stroke-linecap:round;opacity:.35}
+svg .n.done{stroke:#b5b5b5}svg .l.done{stroke:#c8c8c8}svg .n.now{stroke:#0a5cff;stroke-width:2.8}svg .n.got{stroke:#0f9d58;stroke-width:2.8}svg .l.got{stroke:#0f9d58}svg .n.bad{stroke:#e5372a;stroke-width:2.6}svg .l.bad{stroke:#e5372a}
+.ghost{animation:gfade 1.3s ease forwards}@keyframes gfade{0%,45%{opacity:1}100%{opacity:0}}
+svg .hold{stroke:#0a5cff;stroke-width:3;stroke-linecap:round;opacity:.35}
 #flowG{transition:transform .3s ease}
 @media(prefers-reduced-motion:reduce){#flowG{transition:none}}
 svg text{fill:#111;font-family:NotoMusic,serif}
@@ -280,7 +282,7 @@ function needList(){
 function matches(n,x){return x.id?n.id===x.id:x.letter?n.id[0]===x.letter:(x.midi===n.midi||($('lenient').checked&&((x.midi%12)+12)%12===n.midi%12))}
 function input(x){
  if(busy||!cur)return;
- if(!LEVELS[level-1].hands)return answer(matches(cur,x),x.label);
+ if(!LEVELS[level-1].hands)return answer(matches(cur,x),x.label,x);
  const need=needList(),hit=need.find(o=>matches(o.n,x));
  if(hit){
   got.add(hit.n.id);
@@ -291,7 +293,7 @@ function input(x){
   const c=seq[idx],prevHeld=idx>0?seq[idx-1].held:null;
   if([c.held,prevHeld].some(n=>n&&matches(n,x))||[...got].some(id=>matches(mk(id),x)))return;
  }
- answer(false,x.label);
+ answer(false,x.label,x);
 }
 function updStats(){
  $('streak').textContent=S.streak;$('score').textContent=S.right+'/'+S.asked;
@@ -301,7 +303,21 @@ function updStats(){
 function miss(){needList().forEach(o=>S.miss[o.n.id]=(S.miss[o.n.id]||0)+1)}
 const full=n=>n.name+(n.name===n.id?'':' ('+n.id+')');
 
-function answer(ok,label){
+// show a wrong key on the staff in red for a moment
+function ghost(x){
+ if(!cur||!x)return;
+ let midi=x.midi;
+ if(x.id)midi=mk(x.id).midi;
+ if(x.letter){let best=null;for(let o=1;o<=8;o++){const m=(o+1)*12+SEMI[x.letter];if(best===null||Math.abs(m-cur.midi)<Math.abs(best-cur.midi))best=m}midi=best}
+ if(midi==null)return;
+ const pc=((midi%12)+12)%12,oct=Math.floor(midi/12)-1,LET='CCDDEFFGGAAB',sharp=[1,3,6,8,10].includes(pc);
+ const id=LET[pc]+oct,side=midi===60?curStaff:midi>60?'t':'b',x0=LEVELS[level-1].flow?X0+18:194;
+ const N=noteSVG(id,side,x0,'bad');if(N.y<-6||N.y>246)return;
+ const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','ghost');
+ g.innerHTML=N.h+(sharp?`<text x="${x0-19}" y="${N.y+5}" font-size="15" style="font-family:Figtree,sans-serif;font-weight:800;fill:#e5372a">#</text>`:'');
+ $('staff').appendChild(g);setTimeout(()=>g.remove(),1300);
+}
+function answer(ok,label,played){
  if(busy||!cur)return;
  busy=true;const box=$('staffBox');
  if(firstTry)S.asked++;
@@ -314,7 +330,7 @@ function answer(ok,label){
   updStats();setTimeout(next,LEVELS[level-1].flow?160:700);
  }else{
   if(firstTry)miss();
-  firstTry=false;S.streak=0;box.className='staff bad';
+  firstTry=false;S.streak=0;box.className='staff bad';ghost(played);
   $('msg').innerHTML=`Not quite. You played ${label}<small>Try again, or tap Show answer</small>`;
   updStats();setTimeout(()=>{busy=false;box.className='staff'},800);
  }
