@@ -212,8 +212,11 @@ function draw(reveal){
 }
 
 const SP=36,X0=100;
+// notes above High C are rare in real sheet music (usually written with 8va), so they come up a quarter as often
+const weight=n=>n.midi>84?0.25:1;
+function wpick(arr){let t=0;for(const n of arr)t+=weight(n);let r=Math.random()*t;for(const n of arr){r-=weight(n);if(r<=0)return n}return arr[arr.length-1]}
 function pick(prev){const pool=notes.filter(n=>on.has(n.id));let n;
- do{n=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&prev&&n.id===prev.id);
+ do{n=wpick(pool)}while(pool.length>1&&prev&&n.id===prev.id);
  return {n,s:n.staff==='tb'?(Math.random()<.5?'t':'b'):n.staff}}
 function noteSVG(id,staffSide,x,cls){
  const st=step(id),y=staffSide==='t'?100-(st-30)*5:200-(st-18)*5,top=staffSide==='t'?60:160,bot=top+40;let h='';
@@ -254,7 +257,7 @@ function next(){
   shownAt=performance.now();busy=false;firstTry=true;draw();$('staffBox').className='staff';return;
  }
  const pool=notes.filter(n=>on.has(n.id));let n;
- do{n=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&cur&&n.id===cur.id);
+ do{n=wpick(pool)}while(pool.length>1&&cur&&n.id===cur.id);
  cur=n;curStaff=n.staff==='tb'?(Math.random()<.5?'t':'b'):n.staff;
  shownAt=performance.now();busy=false;firstTry=true;draw();$('staffBox').className='staff';
 }
@@ -264,7 +267,7 @@ function handsCol(i,prev){
  const act=notes.filter(n=>on.has(n.id));
  let R=act.filter(n=>n.midi>=60),Lp=act.filter(n=>n.midi<60);
  if(!R.length)R=notes.filter(n=>n.midi>=60);if(!Lp.length)Lp=notes.filter(n=>n.midi<60);
- let r;do{r=R[Math.floor(Math.random()*R.length)]}while(R.length>1&&prev&&prev.n.id===r.id);
+ let r;do{r=wpick(R)}while(R.length>1&&prev&&prev.n.id===r.id);
  let held=prev?prev.held:null,left=prev?prev.left-1:0,lh=null;
  if(left<=0){let l;do{l=Lp[Math.floor(Math.random()*Lp.length)]}while(Lp.length>1&&held&&l.id===held.id&&Math.random()<0.8);
   const dur=1+Math.floor(Math.random()*3);lh={n:l,dur};held=l;left=dur}
