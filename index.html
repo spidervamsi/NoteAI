@@ -26,7 +26,7 @@ svg{display:block;width:100%;height:auto}
 svg .l{stroke:#111;stroke-width:1.2}
 svg .n{fill:none;stroke:#111;stroke-width:2.4}
 svg .n.done{stroke:#b5b5b5}svg .l.done{stroke:#c8c8c8}svg .n.now{stroke:#0a5cff;stroke-width:2.8}svg .n.got{stroke:#0f9d58;stroke-width:2.8}svg .l.got{stroke:#0f9d58}svg .n.bad{stroke:#e5372a;stroke-width:2.6}svg .l.bad{stroke:#e5372a}
-.ghost{animation:gfade 1.3s ease forwards}@keyframes gfade{0%,45%{opacity:1}100%{opacity:0}}
+.ghost{animation:gfade 1.3s ease forwards}.ghost.slow{animation-duration:2.2s}svg .n.hint{stroke:#e8590c;stroke-width:2.6}svg .l.hint{stroke:#e8590c}@keyframes gfade{0%,45%{opacity:1}100%{opacity:0}}
 svg .hold{stroke:#0a5cff;stroke-width:3;stroke-linecap:round;opacity:.35}
 #flowG{transition:transform .3s ease}
 @media(prefers-reduced-motion:reduce){#flowG{transition:none}}
@@ -146,6 +146,8 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <label for="sens">Mic sensitivity <select id="sens" style="font:inherit;font-size:16px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#111;padding:0 8px"><option value="0">Normal</option><option value="1" selected>High (quiet keyboard)</option><option value="2">Max (very quiet)</option></select></label>
 <label><input type="checkbox" id="lenient"> Accept any octave (if the mic mishears low notes)</label>
 <label><input type="checkbox" id="showName" checked> Show the note name after each answer</label>
+<label><input type="checkbox" id="optWrong" checked> When I'm wrong, show the key I played (red)</label>
+<label><input type="checkbox" id="optRef"> When I'm wrong, show the nearest reference note (orange)</label>
 </div>
 <p class="note">Works best in a quiet room with the phone near the keyboard speaker. If quiet notes aren’t heard, set Mic sensitivity to Max; if it hears notes you didn’t play, set it to Normal. On iPhone, allow the microphone when asked; if you said no before, reload the page and tap Listen again.</p>
 </section>
@@ -303,6 +305,22 @@ function updStats(){
 function miss(){needList().forEach(o=>S.miss[o.n.id]=(S.miss[o.n.id]||0)+1)}
 const full=n=>n.name+(n.name===n.id?'':' ('+n.id+')');
 
+// on a wrong answer, show the reference note nearest to the note that was asked, in orange, to count from
+const REFIDS=Object.keys(REF);
+function refHint(){
+ const flow=LEVELS[level-1].flow,x0=flow?X0-24:128;
+ const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','ghost slow');let h='';
+ for(const o of needList()){
+  if(REF[o.n.id])continue; // already a reference note
+  const st=step(o.n.id);let best=REFIDS[0];
+  for(const r of REFIDS)if(Math.abs(step(r)-st)<Math.abs(step(best)-st))best=r;
+  const side=best==='C4'?o.s:step(best)>step('C4')?'t':'b';
+  const N=noteSVG(best,side,x0,'hint');
+  h+=N.h+`<text x="${x0}" y="${N.y<40?N.y+20:N.y-11}" text-anchor="middle" font-size="11" style="font-family:Figtree,sans-serif;font-weight:700;fill:#e8590c;paint-order:stroke;stroke:#fff;stroke-width:3px">${REF[best]}</text>`;
+ }
+ if(!h)return;g.innerHTML=h;$('staff').appendChild(g);setTimeout(()=>g.remove(),2200);
+}
+['optWrong','optRef'].forEach(k=>{const v=load('rn_'+k);if(v!==null)$(k).checked=v;$(k).onchange=()=>save('rn_'+k,$(k).checked)});
 // show a wrong key on the staff in red for a moment
 function ghost(x){
  if(!cur||!x)return;
@@ -330,7 +348,7 @@ function answer(ok,label,played){
   updStats();setTimeout(next,LEVELS[level-1].flow?160:700);
  }else{
   if(firstTry)miss();
-  firstTry=false;S.streak=0;box.className='staff bad';ghost(played);
+  firstTry=false;S.streak=0;box.className='staff bad';if($('optWrong').checked)ghost(played);if($('optRef').checked)refHint();
   $('msg').innerHTML=`Not quite. You played ${label}<small>Try again, or tap Show answer</small>`;
   updStats();setTimeout(()=>{busy=false;box.className='staff'},800);
  }
