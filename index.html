@@ -445,6 +445,7 @@ $('resetSmart').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.datase
  ST={};save('rn_stats',ST);redo=[];focusLine();delete b.dataset.sure;b.textContent='History cleared'};
 $('againBtn').onclick=()=>{$('result').hidden=true;resetSession();next()};
 
+let anHi=null,bufHi=null;
 let ctx=null,an=null,buf=null,stream=null,raf=0,lastMidi=-1,same=0,quietSince=0,armed=true,floor=0.002,hist=[];
 // ---- two-note (chord) recognition for Level 3 ----
 // The pitch tracker above hears one note at a time. For a column that needs both hands we already know
@@ -483,7 +484,7 @@ function chordCheck(now){
 const SENS=[{min:0.004,mult:3,clar:0.6,frames:5},{min:0.0012,mult:2.2,clar:0.5,frames:5},{min:0.0004,mult:1.6,clar:0.45,frames:6}];
 {const v=load('rn_sens');if(v!==null)$('sens').value=v}
 $('sens').onchange=()=>save('rn_sens',$('sens').value);
-function detect(raw,sr0,gate,clar){
+function detect(raw,sr0,gate,clar,rawHi){
  const b=new Float32Array(raw.length>>1);for(let i=0;i<b.length;i++)b[i]=(raw[2*i]+raw[2*i+1])/2;const sr=sr0/2;
  let n=b.length,rms=0;for(let i=0;i<n;i++)rms+=b[i]*b[i];rms=Math.sqrt(rms/n);
  if(rms<gate)return{f:-1,rms};
@@ -492,20 +493,20 @@ function detect(raw,sr0,gate,clar){
  for(let lag=minLag;lag<=maxLag;lag++){let s=0,e1=0,e2=0;for(let i=0;i<W;i++){const a=b[i],d=b[i+lag];s+=a*d;e1+=a*a;e2+=d*d}c[lag]=s/Math.sqrt(e1*e2+1e-12)}
  let peak=0;for(let l=minLag;l<=maxLag;l++)if(c[l]>peak)peak=c[l];
  if(peak<clar)return{f:-1,rms};
- let lag=-1;for(let l=minLag+1;l<maxLag;l++){if(c[l]>=0.9*peak&&c[l]>=c[l-1]&&c[l]>=c[l+1]){lag=l;break}}
+ let lag=-1;for(let l=minLag+1;l<maxLag;l++){if(c[l]>=0.85*peak&&c[l]>=c[l-1]&&c[l]>=c[l+1]){lag=l;break}}
  if(lag<0)return{f:-1,rms};
  const a=c[lag-1],bb=c[lag],cc=c[lag+1],sh=(a-cc)/(2*(a-2*bb+cc)||1);
  let f=sr/(lag+(isFinite(sh)?sh:0));
  // high notes (up to C7): re-check at the full sample rate, where their short period is measured precisely
- if(f>450){const L0=Math.floor(sr0/2400),L1=Math.ceil(sr0/(f*0.7)),Wf=raw.length-L1,cf=new Float32Array(L1+2);let pk=0;
-  for(let l=L0;l<=L1+1;l++){let s2=0,e1=0,e2=0;for(let i=0;i<Wf;i++){const x=raw[i],y=raw[i+l];s2+=x*y;e1+=x*x;e2+=y*y}cf[l]=s2/Math.sqrt(e1*e2+1e-12);if(l<=L1&&cf[l]>pk)pk=cf[l]}
+ if(f>450){const R=rawHi||raw,L0=Math.floor(sr0/2400),L1=Math.ceil(sr0/(f*0.7)),Wf=R.length-L1,cf=new Float32Array(L1+2);let pk=0;
+  for(let l=L0;l<=L1+1;l++){let s2=0,e1=0,e2=0;for(let i=0;i<Wf;i++){const x=R[i],y=R[i+l];s2+=x*y;e1+=x*x;e2+=y*y}cf[l]=s2/Math.sqrt(e1*e2+1e-12);if(l<=L1&&cf[l]>pk)pk=cf[l]}
   for(let l=L0+1;l<=L1;l++)if(cf[l]>=0.9*pk&&cf[l]>=cf[l-1]&&cf[l]>=cf[l+1]){const p0=cf[l-1],p1=cf[l],p2=cf[l+1],d=(p0-p2)/(2*(p0-2*p1+p2)||1);f=sr0/(l+(isFinite(d)?d:0));break}}
  return{f,rms};
 }
 function loop(){
- an.getFloatTimeDomainData(buf);
+ an.getFloatTimeDomainData(buf);anHi.getFloatTimeDomainData(bufHi);
  const P=SENS[+$('sens').value]||SENS[1],gate=Math.max(P.min,floor*P.mult);
- const {f,rms}=detect(buf,ctx.sampleRate,gate,P.clar);
+ const {f,rms}=detect(buf,ctx.sampleRate,gate,P.clar,bufHi);
  // learn the room's background noise level while nothing is being played
  if(f<0){if(rms<floor)floor=0.8*floor+0.2*rms;else if(rms<floor*4)floor=0.98*floor+0.02*rms}
  $('lvl').style.width=Math.min(100,rms/gate*30)+'%';
@@ -542,7 +543,10 @@ $('micBtn').onclick=async()=>{
   // filter out rumble/hum below the lowest note and hiss above the highest
   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=50;
   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5000;
-  src.connect(hp);hp.connect(lp);lp.connect(an);floor=0.002;
+  // main pitch tracker hears up to 2.2 kHz (as before); a wider copy up to 5 kHz is used only for very high notes and chords
+  const lpMain=ctx.createBiquadFilter();lpMain.type='lowpass';lpMain.frequency.value=2200;
+  src.connect(hp);hp.connect(lpMain);lpMain.connect(an);hp.connect(lp);floor=0.002;
+  anHi=ctx.createAnalyser();anHi.fftSize=4096;lp.connect(anHi);bufHi=new Float32Array(anHi.fftSize);
   an2=ctx.createAnalyser();an2.fftSize=16384;an2.smoothingTimeConstant=0;lp.connect(an2);
   spec=new Float32Array(an2.frequencyBinCount);preSpec=new Float32Array(an2.frequencyBinCount);binHz=ctx.sampleRate/an2.fftSize;
   buf=new Float32Array(an.fftSize);
