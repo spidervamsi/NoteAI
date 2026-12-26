@@ -2,7 +2,7 @@
 
 **Open it here: https://spidervamsi.github.io/NoteAI/**
 
-A sight-reading practice page for piano. Notes appear on the grand staff; play them on a real keyboard (the page listens through the microphone) or tap the note's name. Levels 1–4 cover the 9 reference notes (one note at a time, read along, both hands, smart practice that repeats the notes you miss or answer slowly), Levels 5–8 the same for the other white keys. Works in Chrome on iPhone and Android. The page's code is on the `gh-pages` branch.
+A sight-reading practice page for piano. Notes appear on the grand staff; play them on a real keyboard (the page listens through the microphone) or tap the note's name. Levels 1–3 cover the 9 reference notes (one note at a time, read along, both hands), Levels 4–6 the same for the other white keys. A Smart practice option repeats the notes you miss or answer slowly, and scores each note. Works in Chrome on iPhone and Android. The page's code is on the `gh-pages` branch.
 
 ---
 
