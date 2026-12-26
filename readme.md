@@ -1,3 +1,11 @@
+# Reference note trainer
+
+**Open it here: https://spidervamsi.github.io/NoteAI/**
+
+A sight-reading practice page for piano. Notes appear on the grand staff; play them on a real keyboard (the page listens through the microphone) or tap the note's name. Levels 1–3 cover the 9 reference notes (one note at a time, read along, both hands), Levels 4–6 the other white keys. Works in Chrome on iPhone and Android. The page's code is on the `gh-pages` branch.
+
+---
+
 # ADB(Android Device Bridge)
 We are using ADB to test the App development because the Android AVD on laptop is really slow.
 
