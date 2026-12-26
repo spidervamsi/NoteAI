@@ -24,14 +24,7 @@ h1{font-size:26px;line-height:1.1;font-weight:800;margin:0 0 4px}
 #levels button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}#levels button.oth[aria-pressed=true]{border-color:#c98a2e;box-shadow:inset 0 0 0 1px #c98a2e}
 #levels .vdiv{flex:0 0 1px;align-self:stretch;background:#cfcfcb;margin:6px 2px}
 @media (orientation:landscape) and (max-height:600px){
- main{max-width:none;padding-block:6px 24px}
- h1,.sub{display:none}
- .tabs{max-width:340px;margin-left:auto;margin-bottom:6px}
- #practice{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:16px;align-items:start}
- #practice>*{grid-column:2}
- #practice>#staffBox{grid-column:1;grid-row:1/span 40;position:sticky;top:6px}
- #staff{height:calc(100vh - 84px);width:100%}
- #msg{margin-top:4px;font-size:16px;min-height:2.8em}
+ main{max-width:none}
 }
 .staff{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px;transition:box-shadow .2s}
 .staff.ok{box-shadow:0 0 0 3px var(--ok)}.staff.bad{box-shadow:0 0 0 3px var(--bad)}.staff.show{box-shadow:0 0 0 3px var(--blue)}
@@ -243,7 +236,7 @@ let SW=300;const NX=()=>Math.round(SW*0.57),AH=()=>Math.ceil((SW-X0)/SP)+2;
 const LAND=matchMedia('(orientation: landscape) and (max-height: 600px)');
 function layout(){
  let w=300;
- if(LAND.matches){const box=$('staffBox'),bw=box.clientWidth-12,bh=innerHeight-84;w=Math.max(300,Math.min(1000,Math.round(238*bw/Math.max(160,bh))))}
+ if(LAND.matches){const box=$('staffBox'),bw=box.clientWidth-12,bh=innerHeight-24;w=Math.max(300,Math.min(1000,Math.round(238*bw/Math.max(160,bh))))}
  if(w===SW)return;SW=w;$('staff').setAttribute('viewBox',`0 -2 ${SW} 238`);$('staff').dataset.mode='';
  if(LEVELS[level-1].flow){const ah=AH()+3;while(seq.length<idx+ah)seq.push(LEVELS[level-1].hands?handsCol(seq.length,seq[seq.length-1]):pick(seq[seq.length-1].n))}
  draw();
