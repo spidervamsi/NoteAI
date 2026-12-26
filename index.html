@@ -19,7 +19,20 @@ h1{font-size:26px;line-height:1.1;font-weight:800;margin:0 0 4px}
 #levels button{flex:0 0 auto;width:132px;scroll-snap-align:start;text-align:left;font-size:15px;font-weight:700;line-height:1.2;padding:8px 12px}
 #levels button small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 #levels button i{display:block;font-style:normal;font-weight:600;font-size:11px;color:var(--blue);margin-bottom:2px}
-#levels button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#f5f9ff}
+#levels button.ref{background:#f1f6ff;border-color:#d6e4fb}#levels button.oth{background:#fbf5ec;border-color:#efdfc6}
+#levels button.oth i{color:#a0661b}
+#levels button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}#levels button.oth[aria-pressed=true]{border-color:#c98a2e;box-shadow:inset 0 0 0 1px #c98a2e}
+#levels .vdiv{flex:0 0 1px;align-self:stretch;background:#cfcfcb;margin:6px 2px}
+@media (orientation:landscape) and (max-height:600px){
+ main{max-width:none;padding-block:6px 24px}
+ h1,.sub{display:none}
+ .tabs{max-width:340px;margin-left:auto;margin-bottom:6px}
+ #practice{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:16px;align-items:start}
+ #practice>*{grid-column:2}
+ #practice>#staffBox{grid-column:1;grid-row:1/span 40;position:sticky;top:6px}
+ #staff{height:calc(100vh - 84px);width:100%}
+ #msg{margin-top:4px;font-size:16px;min-height:2.8em}
+}
 .staff{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px;transition:box-shadow .2s}
 .staff.ok{box-shadow:0 0 0 3px var(--ok)}.staff.bad{box-shadow:0 0 0 3px var(--bad)}.staff.show{box-shadow:0 0 0 3px var(--blue)}
 svg{display:block;width:100%;height:auto}
@@ -47,6 +60,10 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .stats b{display:block;font-size:22px;line-height:1.1}
 .stats span{font-size:12px;color:var(--mute)}
 #endBtn{width:100%;font-weight:700;border-color:var(--ink)}
+#focus{font-size:14px;line-height:1.9;margin:0 0 12px;color:var(--mute)}#focus b{color:var(--ink);margin-right:4px}
+#focus span{display:inline-block;border-radius:999px;padding:0 10px;margin:0 4px 0 0;font-size:13px;line-height:24px}
+.fm{background:#fdecea;color:#b3261e}.fs{background:#fff4d6;color:#7a5600}
+.link{width:100%;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;margin-top:4px}
 h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .grid.letters{grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -135,7 +152,9 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <div><b id="best">0</b><span>best</span></div>
 <div><b id="avg">–</b><span>avg time</span></div>
 </div>
+<p id="focus" hidden></p>
 <button id="endBtn">End session &amp; see score</button>
+<button id="resetSmart" class="link" hidden>Reset smart practice history</button>
 
 <h2 id="tapTitle">Or tap the name</h2>
 <div class="grid" id="answers"></div>
@@ -172,9 +191,11 @@ const LEVELS=[
  {n:1,title:'Level 1',sub:'One note',ids:Object.keys(REF),names:1},
  {n:2,title:'Level 2',sub:'Read along',ids:Object.keys(REF),names:1,flow:1},
  {n:3,title:'Level 3',sub:'Both hands',ids:Object.keys(REF),names:1,flow:1,hands:1},
- {n:4,title:'Level 4',sub:'One note',ids:NONREF},
- {n:5,title:'Level 5',sub:'Read along',ids:NONREF,flow:1},
- {n:6,title:'Level 6',sub:'Both hands',ids:NONREF,flow:1,hands:1}];
+ {n:4,title:'Level 4',sub:'Smart practice',ids:Object.keys(REF),names:1,flow:1,smart:1},
+ {n:5,title:'Level 5',sub:'One note',ids:NONREF},
+ {n:6,title:'Level 6',sub:'Read along',ids:NONREF,flow:1},
+ {n:7,title:'Level 7',sub:'Both hands',ids:NONREF,flow:1,hands:1},
+ {n:8,title:'Level 8',sub:'Smart practice',ids:NONREF,flow:1,smart:1}];
 const GROUPS=[['Reference notes (the 9)',[1,2,3]],['Other white notes',[4,5,6]]];
 const PC=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const nm=m=>PC[((m%12)+12)%12]+(Math.floor(m/12)-1);
@@ -183,15 +204,15 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 let got=new Set();
-let level=Math.min(6,load('rn_level3')||1),seq=[],idx=-1,notes=[],on=new Set();
+let level=Math.min(8,load('rn_level4')||1),seq=[],idx=-1,notes=[],on=new Set();
 let bestAll=load('rn_best2')||{},cur=null,curStaff='t',shownAt=0,busy=false,firstTry=true,S;
-function resetSession(){S={streak:0,best:0,right:0,asked:0,times:[],miss:{}};updStats()}
+function resetSession(){S={streak:0,best:0,right:0,asked:0,times:[],miss:{}};redo=[];updStats();focusLine();$('resetSmart').hidden=!LEVELS[level-1].smart}
 
 function setLevel(n){
- level=n;save('rn_level3',n);
+ level=n;save('rn_level4',n);
  notes=LEVELS[n-1].ids.map(mk);
  const saved=load('rn_on'+n);on=new Set(saved&&saved.length?saved:notes.map(x=>x.id));
- $('levels').innerHTML=LEVELS.map(L=>`<button data-n="${L.n}" aria-pressed="${L.n===n}"><i>${L.n<=3?'Reference notes':'Other white notes'}</i>${L.title}<small>${L.sub}</small></button>`).join('');
+ $('levels').innerHTML=LEVELS.map(L=>(L.n===5?'<span class="vdiv" aria-hidden="true"></span>':'')+`<button class="${L.n<=4?'ref':'oth'}" data-n="${L.n}" aria-pressed="${L.n===n}"><i>${L.n<=4?'Reference notes':'Other white notes'}</i>${L.title}<small>${L.sub}</small></button>`).join('');
  const sel=$('levels').querySelector('[aria-pressed=true]');if(sel)$('levels').scrollLeft=Math.max(0,sel.offsetLeft-$('levels').offsetLeft-60);
  if(LEVELS[n-1].names){$('answers').className='grid';$('answers').innerHTML=notes.map(x=>`<button data-id="${x.id}">${x.name}</button>`).join('');$('tapTitle').textContent='Or tap the name'}
  else{$('answers').className='grid letters';$('answers').innerHTML='CDEFGAB'.split('').map(l=>`<button data-l="${l}">${l}</button>`).join('');$('tapTitle').textContent='Or tap the letter'}
@@ -203,11 +224,11 @@ function draw(reveal){
  if(LEVELS[level-1].flow)return drawFlow(reveal);
  $('staff').dataset.mode='single';
  let h='';
- for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="292" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="292" y1="${160+i*10}" y2="${160+i*10}"/>`}
- h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="292" x2="292" y1="60" y2="200"/>`;
+ for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="${SW-8}" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="${SW-8}" y1="${160+i*10}" y2="${160+i*10}"/>`}
+ h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="${SW-8}" x2="${SW-8}" y1="60" y2="200"/>`;
  h+=`<text x="14" y="113" font-size="58">\u{1D11E}</text><text x="16" y="190" font-size="35">\u{1D122}</text>`;
  if(cur){
-  const st=step(cur.id),x=170,y=curStaff==='t'?100-(st-30)*5:200-(st-18)*5,top=curStaff==='t'?60:160,bot=top+40;
+  const st=step(cur.id),x=NX(),y=curStaff==='t'?100-(st-30)*5:200-(st-18)*5,top=curStaff==='t'?60:160,bot=top+40;
   for(let ly=top-10;ly>=y;ly-=10)h+=`<line class="l" x1="${x-13}" x2="${x+13}" y1="${ly}" y2="${ly}"/>`;
   for(let ly=bot+10;ly<=y;ly+=10)h+=`<line class="l" x1="${x-13}" x2="${x+13}" y1="${ly}" y2="${ly}"/>`;
   h+=`<ellipse class="n" cx="${x}" cy="${y}" rx="7.2" ry="4.8" transform="rotate(-20 ${x} ${y})"/>`;
@@ -217,8 +238,47 @@ function draw(reveal){
 }
 
 const SP=36,X0=100;
+// staff width: 300 units in portrait; wider when the phone is sideways, so more of the line of music shows
+let SW=300;const NX=()=>Math.round(SW*0.57),AH=()=>Math.ceil((SW-X0)/SP)+2;
+const LAND=matchMedia('(orientation: landscape) and (max-height: 600px)');
+function layout(){
+ let w=300;
+ if(LAND.matches){const box=$('staffBox'),bw=box.clientWidth-12,bh=innerHeight-84;w=Math.max(300,Math.min(1000,Math.round(238*bw/Math.max(160,bh))))}
+ if(w===SW)return;SW=w;$('staff').setAttribute('viewBox',`0 -2 ${SW} 238`);$('staff').dataset.mode='';
+ if(LEVELS[level-1].flow){const ah=AH()+3;while(seq.length<idx+ah)seq.push(LEVELS[level-1].hands?handsCol(seq.length,seq[seq.length-1]):pick(seq[seq.length-1].n))}
+ draw();
+}
+addEventListener('resize',()=>{clearTimeout(layout.t);layout.t=setTimeout(layout,120)});
 // notes above High C are rare in real sheet music (usually written with 8va), so they come up a quarter as often
-const weight=n=>n.midi>84?0.25:1;
+const weight=n=>(n.midi>84?0.25:1)*(LEVELS[level-1].smart?smartW(n):1);
+// ---- smart practice: remembers each note's mistakes and answer time (all levels feed it) ----
+let ST=load('rn_stats')||{},redo=[];
+function avgT(){const v=Object.values(ST).filter(x=>x.n>=2).map(x=>x.t);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0}
+function smartW(n){
+ const x=ST[n.id];if(!x||!x.n)return 1.5;          // never practised: show it a bit more
+ const A=avgT(),slow=A&&x.n>=2?Math.min(1.5,Math.max(0,x.t/A-1.15)):0;
+ return 1+4*Math.min(x.e,3)+1.5*slow;               // mistakes count double compared to slowness
+}
+function learn(id,ok,t){
+ const x=ST[id]||(ST[id]={e:0,t:0,n:0});
+ if(ok){x.t=x.n?0.7*x.t+0.3*Math.min(t,15):Math.min(t,15);x.n++;x.e*=0.6;if(x.e<0.05)x.e=0}
+ else{x.e+=1;if(LEVELS[level-1].smart&&!redo.includes(id))redo.push(id)}
+ save('rn_stats',ST);focusLine();
+}
+function focusLine(){
+ const el=$('focus');if(!LEVELS[level-1].smart){el.hidden=true;return}
+ const A=avgT(),items=notes.map(n=>{const x=ST[n.id]||{e:0,t:0,n:0};return{n,e:x.e,slow:A&&x.n>=2&&x.t>A*1.15?x.t:0}});
+ const miss=items.filter(i=>i.e>=0.5).sort((a,b)=>b.e-a.e).slice(0,4),slow=items.filter(i=>i.e<0.5&&i.slow).sort((a,b)=>b.slow-a.slow).slice(0,3);
+ el.hidden=false;
+ el.innerHTML=(miss.length||slow.length)?'<b>Focusing on</b> '+[...miss.map(i=>`<span class="fm">${i.n.name}</span>`),...slow.map(i=>`<span class="fs">${i.n.name} · ${i.slow.toFixed(1)}s</span>`)].join(' ')
+  :'<b>Focusing on</b> nothing yet. Notes you miss or answer slowly will show here and come up more often.';
+}
+function smartPick(prev){
+ const pool=notes.filter(n=>on.has(n.id));
+ if(redo.length&&Math.random()<0.75){const i=redo.findIndex(id=>id!==(prev&&prev.id)&&on.has(id));
+  if(i>=0){const n=notes.find(x=>x.id===redo.splice(i,1)[0]);if(n)return{n,s:n.staff==='tb'?(Math.random()<.5?'t':'b'):n.staff}}}
+ return pick(prev);
+}
 function wpick(arr){let t=0;for(const n of arr)t+=weight(n);let r=Math.random()*t;for(const n of arr){r-=weight(n);if(r<=0)return n}return arr[arr.length-1]}
 function pick(prev){const pool=notes.filter(n=>on.has(n.id));let n;
  do{n=wpick(pool)}while(pool.length>1&&prev&&n.id===prev.id);
@@ -233,17 +293,18 @@ function drawFlow(reveal){
  const svg=$('staff');
  if(svg.dataset.mode!=='flow'){
   let h=`<rect x="${X0-16}" y="0" width="32" height="234" rx="8" fill="#eaf1ff"/><g id="flowG"></g><rect x="0" y="-2" width="58" height="238" fill="#fff"/>`;
-  for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="292" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="292" y1="${160+i*10}" y2="${160+i*10}"/>`}
-  h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="292" x2="292" y1="60" y2="200"/>`;
+  for(let i=0;i<5;i++){h+=`<line class="l" x1="8" x2="${SW-8}" y1="${60+i*10}" y2="${60+i*10}"/><line class="l" x1="8" x2="${SW-8}" y1="${160+i*10}" y2="${160+i*10}"/>`}
+  h+=`<line class="l" x1="8" x2="8" y1="60" y2="200"/><line class="l" x1="${SW-8}" x2="${SW-8}" y1="60" y2="200"/>`;
   h+=`<text x="14" y="113" font-size="58">\u{1D11E}</text><text x="16" y="190" font-size="35">\u{1D122}</text><g id="flowLabel"></g>`;
   svg.innerHTML=h;svg.dataset.mode='flow';svg.dataset.fresh='1';
  }
  const g=$('flowG');let h='';
- for(let i=Math.max(0,idx-3);i<Math.min(seq.length,idx+9);i++){
-  const c=seq[i],cls=i<idx?'done':i===idx?'now':'',x=X0+i*SP;
+ for(let i=Math.max(0,idx-3);i<Math.min(seq.length,idx+AH());i++){
+  const c=seq[i],cls=i<idx?'done':i===idx?'now':'',x=X0+i*SP,edge=idx*SP+SW-14;
+  if(x>edge-6)continue;
   h+=noteSVG(c.n.id,c.s,x,i===idx&&got.has(c.n.id)?'got':cls).h;
   if(c.lh){const L=noteSVG(c.lh.n.id,'b',x,i===idx&&got.has(c.lh.n.id)?'got':cls);
-   if(c.lh.dur>1)h+=`<line class="hold" x1="${x+9}" x2="${x+(c.lh.dur-1)*SP+6}" y1="${L.y}" y2="${L.y}"/>`;
+   if(c.lh.dur>1)h+=`<line class="hold" x1="${x+9}" x2="${Math.min(edge,x+(c.lh.dur-1)*SP+6)}" y1="${L.y}" y2="${L.y}"/>`;
    h+=L.h}
  }
  g.innerHTML=h;
@@ -256,8 +317,9 @@ function drawFlow(reveal){
 function next(){
  if(LEVELS[level-1].flow){
   idx++;
-  if(LEVELS[level-1].hands)while(seq.length<idx+12)seq.push(handsCol(seq.length,seq[seq.length-1]));
-  else while(seq.length<idx+12)seq.push(pick(seq.length?seq[seq.length-1].n:null));
+  if(LEVELS[level-1].hands)while(seq.length<idx+AH()+3)seq.push(handsCol(seq.length,seq[seq.length-1]));
+  else if(LEVELS[level-1].smart)while(seq.length<idx+AH())seq.push(smartPick(seq.length?seq[seq.length-1].n:null));
+  else while(seq.length<idx+AH()+3)seq.push(pick(seq.length?seq[seq.length-1].n:null));
   cur=seq[idx].n;curStaff=seq[idx].s;got=new Set();
   shownAt=performance.now();busy=false;firstTry=true;draw();$('staffBox').className='staff';return;
  }
@@ -303,13 +365,13 @@ function updStats(){
  $('best').textContent=Math.max(S.best,bestAll[level]||0);
  $('avg').textContent=S.times.length?(S.times.reduce((a,b)=>a+b,0)/S.times.length).toFixed(1)+'s':'–';
 }
-function miss(){needList().forEach(o=>S.miss[o.n.id]=(S.miss[o.n.id]||0)+1)}
+function miss(){needList().forEach(o=>{S.miss[o.n.id]=(S.miss[o.n.id]||0)+1;learn(o.n.id,false)})}
 const full=n=>n.name+(n.name===n.id?'':' ('+n.id+')');
 
 // on a wrong answer, show the reference note nearest to the note that was asked, in orange, to count from
 const REFIDS=Object.keys(REF);
 function refHint(){
- const flow=LEVELS[level-1].flow,x0=flow?X0-24:128;
+ const flow=LEVELS[level-1].flow,x0=flow?X0-24:NX()-42;
  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','ghost slow');let h='';
  for(const o of needList()){
   if(REF[o.n.id])continue; // already a reference note
@@ -330,7 +392,7 @@ function ghost(x){
  if(x.letter){let best=null;for(let o=1;o<=8;o++){const m=(o+1)*12+SEMI[x.letter];if(best===null||Math.abs(m-cur.midi)<Math.abs(best-cur.midi))best=m}midi=best}
  if(midi==null)return;
  const pc=((midi%12)+12)%12,oct=Math.floor(midi/12)-1,LET='CCDDEFFGGAAB',sharp=[1,3,6,8,10].includes(pc);
- const id=LET[pc]+oct,side=midi===60?curStaff:midi>60?'t':'b',x0=LEVELS[level-1].flow?X0+18:194;
+ const id=LET[pc]+oct,side=midi===60?curStaff:midi>60?'t':'b',x0=LEVELS[level-1].flow?X0+18:NX()+24;
  const N=noteSVG(id,side,x0,'bad');if(N.y<-6||N.y>246)return;
  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','ghost');
  g.innerHTML=N.h+(sharp?`<text x="${x0-19}" y="${N.y+5}" font-size="15" style="font-family:Figtree,sans-serif;font-weight:800;fill:#e5372a">#</text>`:'');
@@ -341,7 +403,7 @@ function answer(ok,label,played){
  busy=true;const box=$('staffBox');
  if(firstTry)S.asked++;
  if(ok){
-  if(firstTry){S.right++;S.times.push((performance.now()-shownAt)/1000);S.streak++;
+  if(firstTry){const tt=(performance.now()-shownAt)/1000;S.right++;S.times.push(tt);S.streak++;if(!LEVELS[level-1].hands)learn(cur.id,true,tt);
    if(S.streak>S.best)S.best=S.streak;
    if(S.best>(bestAll[level]||0)){bestAll[level]=S.best;save('rn_best2',bestAll)}}
   box.className='staff ok';
@@ -386,6 +448,8 @@ $('endBtn').onclick=()=>{
  ${misses.length?'<h2>Notes to practise</h2><ul class="miss">'+misses.map(([id,c])=>`<li><span>${full(mk(id))}</span><span>missed ${c}×</span></li>`).join('')+'</ul>':S.asked?'<p>No misses. Nice work!</p>':'<p>No notes answered yet.</p>'}`;
  $('result').hidden=false;
 };
+$('resetSmart').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to erase your smart practice history';setTimeout(()=>{delete b.dataset.sure;b.textContent='Reset smart practice history'},4000);return}
+ ST={};save('rn_stats',ST);redo=[];focusLine();delete b.dataset.sure;b.textContent='History cleared'};
 $('againBtn').onclick=()=>{$('result').hidden=true;resetSession();next()};
 
 let ctx=null,an=null,buf=null,stream=null,raf=0,lastMidi=-1,same=0,quietSince=0,armed=true,floor=0.002,hist=[];
@@ -535,7 +599,7 @@ $('mvRef').onclick=()=>mapMode(false);$('mvAll').onclick=()=>mapMode(true);
 function showTab(map){
  $('mapView').hidden=!map;$('practice').hidden=map;
  $('tabMap').setAttribute('aria-selected',map);$('tabPractice').setAttribute('aria-selected',!map);
- if(map){stopMic();mapMode(level>3)}
+ if(map){stopMic();mapMode(level>4)}else setTimeout(layout,0);
  try{history.replaceState(null,'',map?'#map':location.pathname+location.search)}catch(e){}
 }
 $('tabMap').onclick=()=>showTab(true);
@@ -545,6 +609,7 @@ window.addEventListener('hashchange',()=>showTab(location.hash==='#map'));
 drawMap();
 setLevel(level);
 showTab(location.hash==='#map');
+layout();
 }
 </script>
 </html>
