@@ -33,6 +33,7 @@ svg .l{stroke:#111;stroke-width:1.2}
 svg .n{fill:none;stroke:#111;stroke-width:2.4}
 svg .n.done{stroke:#b5b5b5}svg .l.done{stroke:#c8c8c8}svg .n.now{stroke:#0a5cff;stroke-width:2.8}svg .n.got{stroke:#0f9d58;stroke-width:2.8}svg .l.got{stroke:#0f9d58}svg .n.bad{stroke:#e5372a;stroke-width:2.6}svg .l.bad{stroke:#e5372a}
 .ghost{animation:gfade 1.3s ease forwards}.ghost.slow{animation-duration:2.2s}svg .n.hint{stroke:#4fa3e0;stroke-width:2.6}svg .l.hint{stroke:#4fa3e0}@keyframes gfade{0%,45%{opacity:1}100%{opacity:0}}
+svg .n.refn,svg .l.refn{stroke:#4fa3e0}svg .n.refn.now{stroke:#4fa3e0;stroke-width:3.2}svg .n.refn.done,svg .l.refn.done{stroke:#c8dff2}
 svg .hold{stroke:#0a5cff;stroke-width:3;stroke-linecap:round;opacity:.35}
 #flowG{transition:transform .3s ease}
 @media(prefers-reduced-motion:reduce){#flowG{transition:none}}
@@ -190,7 +191,7 @@ const LEVELS=[
  {n:1,title:'Level 1',sub:'One note',ids:Object.keys(REF),names:1},
  {n:2,title:'Level 2',sub:'Read along',ids:Object.keys(REF),names:1,flow:1},
  {n:3,title:'Level 3',sub:'Both hands',ids:Object.keys(REF),names:1,flow:1,hands:1},
- {n:4,title:'Level 4',sub:'In order',ids:NONREF,flow:1,order:1},
+ {n:4,title:'Level 4',sub:'In order',ids:ALL,flow:1,order:1},
  {n:5,title:'Level 5',sub:'One note',ids:NONREF},
  {n:6,title:'Level 6',sub:'Read along',ids:NONREF,flow:1},
  {n:7,title:'Level 7',sub:'Both hands',ids:NONREF,flow:1,hands:1}];
@@ -302,7 +303,7 @@ function drawFlow(reveal){
  for(let i=Math.max(0,idx-3);i<Math.min(seq.length,idx+AH());i++){
   const c=seq[i],cls=i<idx?'done':i===idx?'now':'',x=X0+i*SP,edge=idx*SP+SW-14;
   if(x>edge-6)continue;
-  h+=noteSVG(c.n.id,c.s,x,i===idx&&got.has(c.n.id)?'got':cls).h;
+  h+=noteSVG(c.n.id,c.s,x,(i===idx&&got.has(c.n.id)?'got':cls)+(LEVELS[level-1].order&&REF[c.n.id]?' refn':'')).h;
   if(c.lh){const L=noteSVG(c.lh.n.id,'b',x,i===idx&&got.has(c.lh.n.id)?'got':cls);
    if(c.lh.dur>1)h+=`<line class="hold" x1="${x+9}" x2="${Math.min(edge,x+(c.lh.dur-1)*SP+6)}" y1="${L.y}" y2="${L.y}"/>`;
    h+=L.h}
