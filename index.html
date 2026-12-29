@@ -152,7 +152,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <input type="range" id="rLo" min="0" max="35" step="1" aria-label="Lowest key">
 <input type="range" id="rHi" min="0" max="35" step="1" aria-label="Highest key"></div>
 <div class="ends"><span>C2</span><b id="rSel"></b><span>C7</span></div>
-<div class="seg dir"><button id="dUp" aria-pressed="true">Low → high ↑</button><button id="dDown" aria-pressed="false">High → low ↓</button></div>
+<div class="seg dir" id="dirBox"><button id="dUp" aria-pressed="true">Low → high ↑</button><button id="dDown" aria-pressed="false">High → low ↓</button></div>
 </div>
 <div class="staff" id="staffBox"><svg id="staff" viewBox="0 -2 300 238" role="img" aria-label="Grand staff with one note"></svg></div>
 
@@ -214,7 +214,7 @@ const LEVELS=[
  {n:5,title:'Level 5',sub:'One note',ids:NONREF},
  {n:6,title:'Level 6',sub:'Read along',ids:NONREF,flow:1},
  {n:7,title:'Level 7',sub:'Both hands',ids:NONREF,flow:1,hands:1}];
-const GROUPS=[['Reference notes (the 9)',[1,2,3]],['Other white notes',[4,5,6]]];
+
 const PC=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const nm=m=>PC[((m%12)+12)%12]+(Math.floor(m/12)-1);
 const $=s=>document.getElementById(s);
@@ -233,11 +233,11 @@ function setLevel(n){
  level=n;save('rn_level6',n);
  notes=LEVELS[n-1].ids.map(mk);
  const saved=load('rn_sel7_'+n);on=new Set(saved&&saved.length?saved:notes.map(x=>x.id));
- $('levels').innerHTML=LEVELS.map(L=>(L.n===4?'<span class="vdiv" aria-hidden="true"></span>':'')+`<button class="${L.n<=3?'ref':'oth'}" data-n="${L.n}" aria-pressed="${L.n===n}"><i>${L.n<=3?'Reference notes':'Other white notes'}</i>${L.title}<small>${L.sub}</small></button>`).join('');
+ $('levels').innerHTML=LEVELS.map(L=>(L.n===4?'<span class="vdiv" aria-hidden="true"></span>':'')+`<button class="${L.n<=3?'ref':'oth'}" data-n="${L.n}" aria-pressed="${L.n===n}"><i>${L.n<=3?'Reference notes':'All white notes'}</i>${L.title}<small>${L.sub}</small></button>`).join('');
  const sel=$('levels').querySelector('[aria-pressed=true]');if(sel)$('levels').scrollLeft=Math.max(0,sel.offsetLeft-$('levels').offsetLeft-60);
  if(LEVELS[n-1].names){$('answers').className='grid';$('answers').innerHTML=notes.map(x=>`<button data-id="${x.id}">${x.name}</button>`).join('');$('tapTitle').textContent='Or tap the name'}
  else{$('answers').className='grid letters';$('answers').innerHTML='CDEFGAB'.split('').map(l=>`<button data-l="${l}">${l}</button>`).join('');$('tapTitle').textContent='Or tap the letter'}
- chips();resetSession();cur=null;seq=[];idx=-1;ordPos=0;$('rangeBox').hidden=!LEVELS[n-1].order;next();
+ chips();resetSession();cur=null;seq=[];idx=-1;ordPos=0;$('rangeBox').hidden=n<4;$('dirBox').hidden=!LEVELS[n-1].order;next();
 }
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b)setLevel(+b.dataset.n)};
 
@@ -296,13 +296,16 @@ function focusLine(){
   :'<b>Focusing on</b> nothing yet. Notes you miss or answer slowly will show here and come up more often.';
 }
 function smartPick(prev){
- const pool=notes.filter(n=>on.has(n.id));
- if(redo.length&&Math.random()<0.75){const i=redo.findIndex(id=>id!==(prev&&prev.id)&&on.has(id));
+ const pool=avail();
+ if(redo.length&&Math.random()<0.75){const i=redo.findIndex(id=>id!==(prev&&prev.id)&&pool.some(n=>n.id===id));
   if(i>=0){const n=notes.find(x=>x.id===redo.splice(i,1)[0]);if(n)return{n,s:n.staff==='tb'?(Math.random()<.5?'t':'b'):n.staff}}}
  return pick(prev);
 }
 function wpick(arr){let t=0;for(const n of arr)t+=weight(n);let r=Math.random()*t;for(const n of arr){r-=weight(n);if(r<=0)return n}return arr[arr.length-1]}
-function pick(prev){const pool=notes.filter(n=>on.has(n.id));let n;
+// notes that can come up: switched on, and (Levels 4-7) inside the slider's range
+function inR(n){if(level<4)return true;const a=mk(ALL[Math.min(RG.lo,RG.hi)]).midi,b=mk(ALL[Math.max(RG.lo,RG.hi)]).midi;return n.midi>=a&&n.midi<=b}
+function avail(){const a=notes.filter(n=>on.has(n.id)&&inR(n));return a.length?a:notes.filter(n=>on.has(n.id))}
+function pick(prev){const pool=avail();let n;
  do{n=wpick(pool)}while(pool.length>1&&prev&&n.id===prev.id);
  return {n,s:n.staff==='tb'?(Math.random()<.5?'t':'b'):n.staff}}
 function noteSVG(id,staffSide,x,cls){
@@ -325,7 +328,7 @@ function drawFlow(reveal){
   const c=seq[i],cls=i<idx?'done':i===idx?'now':'',x=X0+i*SP,edge=idx*SP+SW-14;
   if(x>edge-6)continue;
   h+=noteSVG(c.n.id,c.s,x,(i===idx&&got.has(c.n.id)?'got':cls)+(LEVELS[level-1].order&&REF[c.n.id]?' refn':'')).h;
-  if(c.lh){const L=noteSVG(c.lh.n.id,'b',x,i===idx&&got.has(c.lh.n.id)?'got':cls);
+  if(c.lh){const L=noteSVG(c.lh.n.id,sideOf(c.lh.n,'b'),x,i===idx&&got.has(c.lh.n.id)?'got':cls);
    if(c.lh.dur>1)h+=`<line class="hold" x1="${x+9}" x2="${Math.min(edge,x+(c.lh.dur-1)*SP+6)}" y1="${L.y}" y2="${L.y}"/>`;
    h+=L.h}
  }
@@ -363,19 +366,20 @@ function next(){
 }
 
 // Level 3: the left hand holds a bass note for 1-3 right-hand notes; the right hand moves every beat
+const sideOf=(n,c4)=>n.staff==='tb'?c4:n.staff;
 function handsCol(i,prev){
- const act=notes.filter(n=>on.has(n.id));
+ const act=avail();
  let R=act.filter(n=>n.midi>=60),Lp=act.filter(n=>n.midi<60);
- if(!R.length)R=notes.filter(n=>n.midi>=60);if(!Lp.length)Lp=notes.filter(n=>n.midi<60);
+ if(!R.length||!Lp.length){const m=act.slice().sort((a,b)=>a.midi-b.midi),h=Math.ceil(m.length/2);Lp=m.slice(0,h);R=m.slice(h);if(!R.length)R=Lp} // range all on one side: split it
  let r;do{r=wpick(R)}while(R.length>1&&prev&&prev.n.id===r.id);
  let held=prev?prev.held:null,left=prev?prev.left-1:0,lh=null;
  if(left<=0){let l;do{l=wpick(Lp)}while(Lp.length>1&&held&&l.id===held.id&&Math.random()<0.8);
   const dur=1+Math.floor(Math.random()*3);lh={n:l,dur};held=l;left=dur}
- return {n:r,s:'t',lh,held,left};
+ return {n:r,s:sideOf(r,'t'),lh,held,left};
 }
 function needList(){
  if(!LEVELS[level-1].hands)return cur?[{n:cur,s:curStaff}]:[];
- const c=seq[idx];return [{n:c.n,s:'t'}].concat(c.lh?[{n:c.lh.n,s:'b'}]:[]).filter(o=>!got.has(o.n.id));
+ const c=seq[idx];return [{n:c.n,s:c.s,h:'R'}].concat(c.lh?[{n:c.lh.n,s:sideOf(c.lh.n,'b'),h:'L'}]:[]).filter(o=>!got.has(o.n.id));
 }
 function matches(n,x){return x.id?n.id===x.id:x.letter?n.id[0]===x.letter:(x.midi===n.midi||($('lenient').checked&&((x.midi%12)+12)%12===n.midi%12))}
 function input(x){
@@ -384,7 +388,7 @@ function input(x){
  const need=needList(),hit=need.find(o=>matches(o.n,x));
  if(hit){
   got.add(hit.n.id);
-  if(needList().length){armed=true;draw();$('msg').innerHTML=`Good, ${hit.s==='b'?'left':'right'} hand<small>now the ${hit.s==='b'?'right':'left'} hand note</small>`;return}
+  if(needList().length){armed=true;draw();$('msg').innerHTML=`Good, ${hit.h==='L'?'left':'right'} hand<small>now the ${hit.h==='L'?'right':'left'} hand note</small>`;return}
   return answer(true,x.label);
  }
  if(x.midi!==undefined){ // ignore notes still ringing: this bar's or last bar's left-hand note, or one already played
@@ -654,7 +658,7 @@ $('smart').onchange=()=>{save('rn_smart',smartOn());redo=[];focusLine();chips();
  const show=()=>{$('rLo').value=RG.lo;$('rHi').value=RG.hi;$('rSel').textContent=RG.lo===RG.hi?lab(RG.lo):`${lab(RG.lo)}  to  ${lab(RG.hi)}`;
   $('rFill').style.left=RG.lo/35*100+'%';$('rFill').style.width=(RG.hi-RG.lo)/35*100+'%';$('rLo').style.zIndex=RG.lo>30?2:1;
   $('dUp').setAttribute('aria-pressed',RG.dir!=='down');$('dDown').setAttribute('aria-pressed',RG.dir==='down')};
- const apply=()=>{save('rn_range',RG);show();if(LEVELS[level-1].order){seq=[];idx=-1;ordPos=0;cur=null;next()}};
+ const apply=()=>{save('rn_range',RG);show();if(level>=4){seq=[];idx=-1;ordPos=0;cur=null;next()}};
  $('rLo').oninput=()=>{RG.lo=+$('rLo').value;if(RG.lo>RG.hi)RG.hi=RG.lo;show()};
  $('rHi').oninput=()=>{RG.hi=+$('rHi').value;if(RG.hi<RG.lo)RG.lo=RG.hi;show()};
  $('rLo').onchange=$('rHi').onchange=apply;
