@@ -59,6 +59,10 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .chips em{font-style:normal;font-size:11px;font-weight:700;margin-left:6px;padding:0 6px;border-radius:999px;background:#eee;color:#555}
 .chips em.lo{background:#fdecea;color:#b3261e}.chips em.mid{background:#fff4d6;color:#7a5600}.chips em.hi{background:#e6f4ea;color:#1e6b35}
 .chips button[aria-pressed=true] em{background:#fff}
+#rangeBox{border:1px solid #efdfc6;background:#fffaf2;border-radius:14px;padding:8px 12px 10px;margin-bottom:12px}
+.rg{display:grid;grid-template-columns:40px minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.rg input{width:100%;height:36px;accent-color:#c98a2e}.rg b{color:var(--ink);font-size:14px}
+.seg.dir{margin:6px 0 0}.seg.dir button{min-height:40px;font-size:14px;background:#fff}.seg.dir button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#c98a2e;box-shadow:inset 0 0 0 1px #c98a2e}
 #focus{font-size:14px;line-height:1.9;margin:0 0 12px;color:var(--mute)}#focus b{color:var(--ink);margin-right:4px}
 #focus span{display:inline-block;border-radius:999px;padding:0 10px;margin:0 4px 0 0;font-size:13px;line-height:24px}
 .fm{background:#fdecea;color:#b3261e}.fs{background:#fff4d6;color:#7a5600}
@@ -135,6 +139,11 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <section id="practice">
 <div id="levels"></div>
 
+<div id="rangeBox" hidden>
+<div class="rg"><label for="rLo">From</label><input type="range" id="rLo" min="0" max="35" step="1"><b id="rLoV"></b></div>
+<div class="rg"><label for="rHi">To</label><input type="range" id="rHi" min="0" max="35" step="1"><b id="rHiV"></b></div>
+<div class="seg dir"><button id="dUp" aria-pressed="true">Low → high ↑</button><button id="dDown" aria-pressed="false">High → low ↓</button></div>
+</div>
 <div class="staff" id="staffBox"><svg id="staff" viewBox="0 -2 300 238" role="img" aria-label="Grand staff with one note"></svg></div>
 
 <div id="msg">Tap “Listen” and play the note<small>or tap its name below</small></div>
@@ -204,6 +213,8 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 let got=new Set();
 let ordPos=0;
+// Level 4 range and direction (positions in ALL, 0 = Low C ... 35 = C7)
+let RG=Object.assign({lo:0,hi:35,dir:'up'},load('rn_range')||{});
 let level=Math.min(7,load('rn_level6')||1),seq=[],idx=-1,notes=[],on=new Set();
 let bestAll=load('rn_best2')||{},cur=null,curStaff='t',shownAt=0,busy=false,firstTry=true,S;
 function resetSession(){S={streak:0,best:0,right:0,asked:0,times:[],miss:{}};redo=[];updStats();focusLine();$('resetSmart').hidden=!smartOn()}
@@ -216,7 +227,7 @@ function setLevel(n){
  const sel=$('levels').querySelector('[aria-pressed=true]');if(sel)$('levels').scrollLeft=Math.max(0,sel.offsetLeft-$('levels').offsetLeft-60);
  if(LEVELS[n-1].names){$('answers').className='grid';$('answers').innerHTML=notes.map(x=>`<button data-id="${x.id}">${x.name}</button>`).join('');$('tapTitle').textContent='Or tap the name'}
  else{$('answers').className='grid letters';$('answers').innerHTML='CDEFGAB'.split('').map(l=>`<button data-l="${l}">${l}</button>`).join('');$('tapTitle').textContent='Or tap the letter'}
- chips();resetSession();cur=null;seq=[];idx=-1;ordPos=0;next();
+ chips();resetSession();cur=null;seq=[];idx=-1;ordPos=0;$('rangeBox').hidden=!LEVELS[n-1].order;next();
 }
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b)setLevel(+b.dataset.n)};
 
@@ -317,9 +328,13 @@ function drawFlow(reveal){
 }
 // keep enough upcoming notes; with smart practice on, look ahead less so new weights apply sooner
 // Level 4: the notes left to right (lowest to highest), then round again
-function orderNext(){const act=notes.filter(n=>on.has(n.id)).sort((a,b)=>a.midi-b.midi);const n=act[ordPos%act.length];ordPos=(ordPos+1)%act.length;return{n,s:n.staff==='tb'?'t':n.staff}}
+function ordList(){
+ const lo=ALL[Math.min(RG.lo,RG.hi)],hi=ALL[Math.max(RG.lo,RG.hi)],mlo=mk(lo).midi,mhi=mk(hi).midi;
+ let act=notes.filter(n=>on.has(n.id)&&n.midi>=mlo&&n.midi<=mhi);if(!act.length)act=notes.filter(n=>on.has(n.id));
+ act.sort((a,b)=>a.midi-b.midi);if(RG.dir==='down')act.reverse();return act}
+function orderNext(){const act=ordList();const n=act[ordPos%act.length];ordPos=(ordPos+1)%act.length;return{n,s:n.staff==='tb'?'t':n.staff}}
 // after the upcoming notes are rebuilt, carry on in order from this note (or just after it)
-function ordSync(ref,incl){const act=notes.filter(n=>on.has(n.id)).sort((a,b)=>a.midi-b.midi);const i=act.findIndex(n=>incl?n.midi>=ref.midi:n.midi>ref.midi);ordPos=i<0?0:i}
+function ordSync(ref,incl){const act=ordList(),up=RG.dir!=='down';const i=act.findIndex(n=>up?(incl?n.midi>=ref.midi:n.midi>ref.midi):(incl?n.midi<=ref.midi:n.midi<ref.midi));ordPos=i<0?0:i}
 function fillSeq(){
  const L=LEVELS[level-1],ah=AH()+(smartOn()?0:3);
  if(L.order){while(seq.length<idx+AH()+3)seq.push(orderNext());return}
@@ -625,6 +640,15 @@ drawMap();
 {const v=load('rn_smart');if(v!==null)$('smart').checked=v}
 $('smart').onchange=()=>{save('rn_smart',smartOn());redo=[];focusLine();chips();$('resetSmart').hidden=!smartOn();
  if(LEVELS[level-1].flow&&idx>=0){seq=seq.slice(0,idx+1);ordSync(seq[idx].n,false);fillSeq();draw()}};
+{const lab=i=>{const id=ALL[i];return REF[id]?`${id} · ${REF[id]}`:id};
+ const show=()=>{$('rLo').value=RG.lo;$('rHi').value=RG.hi;$('rLoV').textContent=lab(RG.lo);$('rHiV').textContent=lab(RG.hi);
+  $('dUp').setAttribute('aria-pressed',RG.dir!=='down');$('dDown').setAttribute('aria-pressed',RG.dir==='down')};
+ const apply=()=>{save('rn_range',RG);show();if(LEVELS[level-1].order){seq=[];idx=-1;ordPos=0;cur=null;next()}};
+ $('rLo').oninput=()=>{RG.lo=+$('rLo').value;if(RG.lo>RG.hi)RG.hi=RG.lo;show()};
+ $('rHi').oninput=()=>{RG.hi=+$('rHi').value;if(RG.hi<RG.lo)RG.lo=RG.hi;show()};
+ $('rLo').onchange=$('rHi').onchange=apply;
+ $('dUp').onclick=()=>{RG.dir='up';apply()};$('dDown').onclick=()=>{RG.dir='down';apply()};
+ show();}
 setLevel(level);
 showTab(location.hash==='#map');
 layout();
