@@ -60,8 +60,16 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .chips em.lo{background:#fdecea;color:#b3261e}.chips em.mid{background:#fff4d6;color:#7a5600}.chips em.hi{background:#e6f4ea;color:#1e6b35}
 .chips button[aria-pressed=true] em{background:#fff}
 #rangeBox{border:1px solid #efdfc6;background:#fffaf2;border-radius:14px;padding:8px 12px 10px;margin-bottom:12px}
-.rg{display:grid;grid-template-columns:40px minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
-.rg input{width:100%;height:36px;accent-color:#c98a2e}.rg b{color:var(--ink);font-size:14px}
+.dual{position:relative;height:40px;margin:2px 0 0}
+.dual .track{position:absolute;left:14px;right:14px;top:18px;height:4px;border-radius:2px;background:#e8dcc8}
+#rFill{position:absolute;top:0;bottom:0;background:#c98a2e;border-radius:2px}
+.dual input{position:absolute;inset:0;width:100%;height:40px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.dual input::-webkit-slider-runnable-track{height:40px;background:none;border:0}
+.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:28px;height:28px;margin-top:6px;border-radius:50%;background:#fff;border:2px solid #c98a2e;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer}
+.dual input::-moz-range-track{background:none;border:0}
+.dual input::-moz-range-thumb{pointer-events:auto;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #c98a2e;cursor:pointer}
+.dual input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--blue)}
+.ends{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);margin-top:-2px}.ends b{color:var(--ink);font-size:14px}
 .seg.dir{margin:6px 0 0}.seg.dir button{min-height:40px;font-size:14px;background:#fff}.seg.dir button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#c98a2e;box-shadow:inset 0 0 0 1px #c98a2e}
 #focus{font-size:14px;line-height:1.9;margin:0 0 12px;color:var(--mute)}#focus b{color:var(--ink);margin-right:4px}
 #focus span{display:inline-block;border-radius:999px;padding:0 10px;margin:0 4px 0 0;font-size:13px;line-height:24px}
@@ -140,8 +148,10 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <div id="levels"></div>
 
 <div id="rangeBox" hidden>
-<div class="rg"><label for="rLo">From</label><input type="range" id="rLo" min="0" max="35" step="1"><b id="rLoV"></b></div>
-<div class="rg"><label for="rHi">To</label><input type="range" id="rHi" min="0" max="35" step="1"><b id="rHiV"></b></div>
+<div class="dual"><div class="track"><i id="rFill"></i></div>
+<input type="range" id="rLo" min="0" max="35" step="1" aria-label="Lowest key">
+<input type="range" id="rHi" min="0" max="35" step="1" aria-label="Highest key"></div>
+<div class="ends"><span>C2</span><b id="rSel"></b><span>C7</span></div>
 <div class="seg dir"><button id="dUp" aria-pressed="true">Low → high ↑</button><button id="dDown" aria-pressed="false">High → low ↓</button></div>
 </div>
 <div class="staff" id="staffBox"><svg id="staff" viewBox="0 -2 300 238" role="img" aria-label="Grand staff with one note"></svg></div>
@@ -641,7 +651,8 @@ drawMap();
 $('smart').onchange=()=>{save('rn_smart',smartOn());redo=[];focusLine();chips();$('resetSmart').hidden=!smartOn();
  if(LEVELS[level-1].flow&&idx>=0){seq=seq.slice(0,idx+1);ordSync(seq[idx].n,false);fillSeq();draw()}};
 {const lab=i=>{const id=ALL[i];return REF[id]?`${id} · ${REF[id]}`:id};
- const show=()=>{$('rLo').value=RG.lo;$('rHi').value=RG.hi;$('rLoV').textContent=lab(RG.lo);$('rHiV').textContent=lab(RG.hi);
+ const show=()=>{$('rLo').value=RG.lo;$('rHi').value=RG.hi;$('rSel').textContent=RG.lo===RG.hi?lab(RG.lo):`${lab(RG.lo)}  to  ${lab(RG.hi)}`;
+  $('rFill').style.left=RG.lo/35*100+'%';$('rFill').style.width=(RG.hi-RG.lo)/35*100+'%';$('rLo').style.zIndex=RG.lo>30?2:1;
   $('dUp').setAttribute('aria-pressed',RG.dir!=='down');$('dDown').setAttribute('aria-pressed',RG.dir==='down')};
  const apply=()=>{save('rn_range',RG);show();if(LEVELS[level-1].order){seq=[];idx=-1;ordPos=0;cur=null;next()}};
  $('rLo').oninput=()=>{RG.lo=+$('rLo').value;if(RG.lo>RG.hi)RG.hi=RG.lo;show()};
