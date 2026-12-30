@@ -153,7 +153,7 @@ h2{font-size:15px;margin:20px 0 8px;font-weight:600}
 <input type="range" id="rLo" min="0" max="35" step="1" aria-label="Lowest key">
 <input type="range" id="rHi" min="0" max="35" step="1" aria-label="Highest key"></div>
 <div class="ends"><span>C2</span><b id="rSel"></b><span>C7</span></div>
-<label class="incref" id="incBox"><input type="checkbox" id="incRef"> Include reference notes in the range (shown in light blue)</label>
+<label class="incref" id="incBox"><input type="checkbox" id="incRef"> Include reference notes in the range</label>
 <div class="seg dir" id="dirBox"><button id="dUp" aria-pressed="true">Low → high ↑</button><button id="dDown" aria-pressed="false">High → low ↓</button></div>
 </div>
 <div class="staff" id="staffBox"><svg id="staff" viewBox="0 -2 300 238" role="img" aria-label="Grand staff with one note"></svg></div>
@@ -225,8 +225,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 let got=new Set();
 let ordPos=0;
-// reference notes are drawn light blue where they mix with the other white notes (Level 4, or 5-7 with the box ticked)
-const blueRef=id=>!!REF[id]&&(LEVELS[level-1].order||level>=5&&$('incRef').checked);
+const blueRef=id=>false; // reference notes are drawn black like the rest (the light-blue hint after a wrong note is separate)
 // saved note selection per level (kept apart for Levels 5-7 with and without reference notes)
 const selKey=n=>'rn_sel7_'+n+(n>=5&&$('incRef').checked?'r':'');
 // Level 4 range and direction (positions in ALL, 0 = Low C ... 35 = C7)
