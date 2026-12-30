@@ -232,7 +232,7 @@ const selKey=n=>'rn_sel7_'+n+(n>=5&&$('incRef').checked?'r':'');
 let RG=Object.assign({lo:0,hi:35,dir:'up'},load('rn_range')||{});
 let level=Math.min(7,load('rn_level6')||1),seq=[],idx=-1,notes=[],on=new Set();
 let bestAll=load('rn_best2')||{},cur=null,curStaff='t',shownAt=0,busy=false,firstTry=true,S;
-function resetSession(){S={streak:0,best:0,right:0,asked:0,times:[],miss:{}};redo=[];updStats();focusLine();$('resetSmart').hidden=!smartOn()}
+function resetSession(){S={streak:0,best:0,right:0,asked:0,times:[],miss:{},started:false};redo=[];updStats();focusLine();$('resetSmart').hidden=!smartOn()}
 
 function setLevel(n){
  level=n;save('rn_level6',n);
@@ -288,7 +288,7 @@ function smartW(n){
 }
 function learn(id,ok,t){
  const x=ST[id]||(ST[id]={e:0,t:0,n:0});
- if(ok){x.t=x.n?0.7*x.t+0.3*Math.min(t,15):Math.min(t,15);x.n++;x.e*=0.6;if(x.e<0.05)x.e=0}
+ if(ok){if(t!=null){x.t=x.n?0.7*x.t+0.3*Math.min(t,15):Math.min(t,15);x.n++}x.e*=0.6;if(x.e<0.05)x.e=0}
  else{x.e+=1;if(smartOn()&&!redo.includes(id))redo.push(id)}
  save('rn_stats',ST);focusLine();if(smartOn())chips();
 }
@@ -445,7 +445,7 @@ function answer(ok,label,played){
  busy=true;const box=$('staffBox');
  if(firstTry)S.asked++;
  if(ok){
-  if(firstTry){const tt=(performance.now()-shownAt)/1000;S.right++;S.times.push(tt);S.streak++;if(!LEVELS[level-1].hands)learn(cur.id,true,tt);
+  if(firstTry){const tt=(performance.now()-shownAt)/1000,timed=S.started&&tt<=30;S.right++;if(timed)S.times.push(tt);S.streak++;if(!LEVELS[level-1].hands)learn(cur.id,true,timed?tt:null);S.started=true;
    if(S.streak>S.best)S.best=S.streak;
    if(S.best>(bestAll[level]||0)){bestAll[level]=S.best;save('rn_best2',bestAll)}}
   box.className='staff ok';
@@ -453,7 +453,7 @@ function answer(ok,label,played){
   updStats();setTimeout(next,LEVELS[level-1].flow?160:700);
  }else{
   if(firstTry)miss();
-  firstTry=false;S.streak=0;box.className='staff bad';if($('optWrong').checked)ghost(played);if($('optRef').checked)refHint();
+  S.started=true;firstTry=false;S.streak=0;box.className='staff bad';if($('optWrong').checked)ghost(played);if($('optRef').checked)refHint();
   $('msg').innerHTML=`Not quite. You played ${label}<small>Try again, or tap Show answer</small>`;
   updStats();setTimeout(()=>{busy=false;box.className='staff'},800);
  }
@@ -465,6 +465,7 @@ $('answers').onclick=e=>{const b=e.target.closest('button');if(!b||!cur)return;
  else input({letter:b.dataset.l,label:b.dataset.l})};
 
 $('showBtn').onclick=()=>{
+ if(S)S.started=true;
  if(!cur||busy)return;busy=true;
  if(firstTry){S.asked++;miss()}
  S.streak=0;updStats();
@@ -589,6 +590,7 @@ $('micBtn').onclick=async()=>{
  try{ctx=new AC();ctx.resume&&ctx.resume()}catch(e){ctx=null}
  try{
   if(!ctx||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no mic');
+  if(S)S.started=false; // timing starts again from the first note answered after the mic turns on
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   if(ctx.state==='suspended')await ctx.resume();
   const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=4096;
